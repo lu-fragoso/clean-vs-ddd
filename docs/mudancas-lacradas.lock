@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+
+  "whatThisFileIs": [
+    "O lacre da mudança #2 deste repositório. Ele é commitado SOZINHO, como o",
+    "primeiro commit depois do README.md, e `git log --reverse` é a prova de que",
+    "ele precede qualquer linha de implementação.",
+    "",
+    "Três mudanças candidatas foram escritas FORA do repositório antes deste",
+    "commit. O que entra aqui é apenas o sha256 de cada uma. Os textos só entram",
+    "no repositório na Task 6, depois que as duas arquiteturas estiverem verdes e",
+    "a tag `baseline` existir, e os três são revelados juntos — inclusive os dois",
+    "não sorteados — para que o leitor possa julgar se o pool era honesto.",
+    "",
+    "O que este lacre garante: o texto das três candidatas é anterior às",
+    "implementações, e o autor não podia saber qual seria sorteada, porque o valor",
+    "que decide o sorteio não existia quando este arquivo foi commitado.",
+    "",
+    "O que ele NÃO garante: que o autor não tenha acomodado as três de antemão.",
+    "O contrapeso dessa ameaça é a métrica `seamsUsedOnlyByTheDrawnChange` da",
+    "Task 6, e a limitação fica escrita em `medicao/README.md`."
+  ],
+
+  "candidates": {
+    "hashAlgorithm": "sha256",
+    "hashedOver": "Os bytes do arquivo como ele será commitado em docs/mudancas-lacradas/<id>.md, com fim de linha LF (garantido pelo .gitattributes). Reconferível com `sha256sum docs/mudancas-lacradas/a.md`.",
+    "items": [
+      {
+        "id": "a",
+        "file": "docs/mudancas-lacradas/a.md",
+        "sha256": "a3165c5ed9b83b161ec76ae4bf126129abd2ffedf657aa2edfab755a39633b7d"
+      },
+      {
+        "id": "b",
+        "file": "docs/mudancas-lacradas/b.md",
+        "sha256": "ab8ff66f916214023c46dd1a78be690e37e9e8aeb2662f265cdb0b0424a3b5a5"
+      },
+      {
+        "id": "c",
+        "file": "docs/mudancas-lacradas/c.md",
+        "sha256": "0a818075ee8fde3c42914971a789bf59fee223612e59d4b86f935c0f0f87e0ad"
+      }
+    ]
+  },
+
+  "poolRestriction": {
+    "whyItExists": [
+      "A §6.2 do spec impõe à própria mudança dela uma condição que vale igual",
+      "para estas três: 'mudança que toca uma camada só não diferencia",
+      "arquitetura nenhuma'. Um pool em que uma das candidatas fosse barata nas",
+      "duas arquiteturas sortearia um resultado nulo com aparência de medida.",
+      "As condições abaixo valiam para as três ANTES do sorteio e podem ser",
+      "reconferidas contra os textos revelados na Task 6."
+    ],
+    "rules": [
+      "Cada candidata atravessa NO MÍNIMO TRÊS das quatro camadas de cada arquitetura — entities/usecases/adapters/infrastructure no 01-clean, domain/application/service/infrastructure no 02-ddd. As três escritas atravessam as quatro.",
+      "Cada candidata acrescenta PELO MENOS UM DADO PERSISTIDO NOVO: um atributo ou uma coleção que não existe no modelo do baseline e sem o qual o requisito não pode ser cumprido. Dado derivável do que já existe não conta.",
+      "Nenhuma das três é a mudança da §6.2 ('medicamento controlado passa a exigir autorização de um segundo prescritor quando a duração ultrapassa 30 dias'). Aquela é pública desde o README inicial deste repositório, está em docs/mudanca-planejada.md e é a mudança de CALIBRAÇÃO — não pode estar no pool lacrado.",
+      "As três são plausíveis no domínio de prescrição médica e estressam camadas DIFERENTES entre si: uma muda a forma de um objeto de valor que já está no centro do grafo; uma acrescenta uma dependência de saída que o agregado não tem como carregar consigo; uma acrescenta uma operação nova sobre um agregado já persistido. Sem essa diversidade, o sorteio escolheria entre três versões do mesmo teste."
+    ],
+    "whyThreeAndNotFive": "Cada candidata é um texto completo que precisa ser plausível, atravessar três camadas e acrescentar dado persistido. Três já torna caro acomodar todas de antemão. O backstop real não é o tamanho do pool — é a métrica `seamsUsedOnlyByTheDrawnChange` da Task 6."
+  },
+
+  "preRegisteredThreshold": {
+    "whyItExists": [
+      "'Absorve melhor a mudança' não tem unidade nativa. Decidir o que conta",
+      "como diferença material DEPOIS de ver os números é escolher a régua pelo",
+      "resultado. Então a régua é escrita aqui, antes de qualquer número existir,",
+      "e vai citada literalmente no ADR da Task 6."
+    ],
+    "material": [
+      "Diferença absoluta em `change.<id>.<arch>.layersTouched` maior ou igual a 1 entre as duas arquiteturas → MATERIAL. É a métrica que fala de arquitetura e não de tamanho.",
+      "Razão em `change.<id>.<arch>.filesTouched.production` maior ou igual a 1,5x (o maior dividido pelo menor) → MATERIAL.",
+      "Qualquer `change.<id>.<arch>.baselineSuiteReplay.failuresOutsideTouchedLayers` maior que 0 de um lado e igual a 0 do outro → MATERIAL E DECISIVO, independentemente de todo o resto. Uma mudança de regra de domínio que derruba um teste de outra camada é precisamente o que a arquitetura em camadas existe para evitar."
+    ],
+    "notMaterial": [
+      "Qualquer diferença menor que os limites acima → o resultado a publicar é, com estas palavras, 'indistinguível ao ruído de estilo de um autor só'.",
+      "Isso NÃO é fracasso do experimento. É a resposta mais provável, e dizê-la é mais útil ao leitor do que arredondar 11 arquivos contra 13 para 'o Clean venceu'."
+    ],
+    "formRule": "A §6.6 do spec proíbe o ADR de coroar um vencedor. Essa é uma restrição sobre a FORMA do ADR e nunca sobre o CONTEÚDO do número. Se os números contrariarem o desfecho esperado, publicam-se assim, com a hipótese derrubada nomeada na seção 'O que esperávamos e não aconteceu'."
+  },
+
+  "drand": {
+    "whyAPublicBeacon": [
+      "O sorteio precisa de um valor que (1) não exista quando este arquivo é",
+      "commitado, (2) não possa ser escolhido pelo autor e (3) seja reverificável",
+      "por um terceiro hoje ou em cinco anos. Uma rodada futura de um beacon de",
+      "aleatoriedade pública atende aos três. Por isso a rodada ESCOLHIDA e a",
+      "rodada OBSERVADA vão as duas gravadas: quem conferir vê que a diferença é",
+      "uma margem para o futuro, e não uma rodada que já tinha sido divulgada",
+      "quando o lacre foi feito."
+    ],
+    "network": "quicknet",
+    "chainHash": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+    "api": "https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+    "periodSeconds": 3,
+    "genesisTime": 1692803367,
+    "schemeID": "bls-unchained-g1-rfc9380",
+    "publicKey": "83cf0f2896adee7eb8b5f01fcad3912212c437e0073e911fb90022d3e760183c8c4b450b6a0a6c3ac6a5776a2d1064510d1fec758c921cc22b0e17e63aaf4bcb5ed66304de9cf809bd274ca73bab4af5a6e9c76a4bc09e76eae8991ef5ece45a",
+
+    "observedRound": 35119358,
+    "observedRoundTimeUtc": "2026-12-25T01:17:18Z",
+    "observedRoundNote": "Rodada corrente devolvida por GET <api>/public/latest no momento em que este arquivo foi escrito, imediatamente antes do commit.",
+
+    "margin": 6000,
+    "marginNote": "6000 rodadas x 3 s = 5 horas. A propriedade de que o mecanismo precisa é o valor NÃO EXISTIR quando o lacre é commitado; a margem só precisa garantir que a rodada dispare depois de as duas implementações estarem verdes. Cinco horas são folgadas para as Tasks 2 e 3, e uma margem maior travaria a Task 6 sem acrescentar garantia nenhuma.",
+
+    "round": 35125358,
+    "roundTimeUtc": "2026-12-25T06:17:18Z",
+    "roundTimeNote": "= genesisTime + (round - 1) * periodSeconds. Conferível sem rede."
+  },
+
+  "drawProcedure": {
+    "when": "Task 6, com as duas arquiteturas verdes e a tag `baseline` criada e empurrada.",
+    "steps": [
+      "1. GET <api>/public/<round>, para a rodada gravada em `drand.round`.",
+      "2. Gravar `round`, `randomness` e `chainHash` em medicao/results.json, no bloco `draw`.",
+      "3. index = Number(BigInt('0x' + randomness) % 3n).",
+      "4. O id sorteado é candidates.items[index].id, com os itens na ordem em que aparecem neste arquivo (a, b, c).",
+      "5. Revelar os TRÊS textos em docs/mudancas-lacradas/, conferir o sha256 de cada um contra este lacre, e só então implementar o sorteado."
+    ],
+    "offlineVerification": "medicao/draw.spec.ts reconfere, sem rede, que o `index` gravado decorre da `randomness` gravada e que o sha256 dos três textos revelados bate com o deste arquivo. A verificação da ASSINATURA da rodada contra a chave pública da rede é script separado, opcional e documentado — não entra no CI porque depende de rede.",
+    "fallback": "Se a rede drand estiver inacessível na Task 6, o sorteio vira escolha manual do autor, registrada em medicao/results.json como `draw.method = \"manual\"`, com a limitação repetida ali e no medicao/README.md. Escolher manualmente e DESCREVER COMO SORTEIO não é uma opção."
+  }
+}
