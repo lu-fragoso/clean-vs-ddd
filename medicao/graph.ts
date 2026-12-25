@@ -53,14 +53,34 @@ interface CruiseModule {
 }
 
 /** Só módulos e arestas, ordenados dos dois lados. */
+/**
+ * Um caminho de `node_modules` colapsado no NOME DO PACOTE.
+ *
+ * `node_modules/@nestjs/common/index.js` vira `node_modules/@nestjs/common`. O
+ * arquivo de entrada de um pacote é detalhe da publicação dele: ele muda numa
+ * atualização de versão, e pode até ser outro arquivo em outro sistema
+ * operacional, sem que o grafo DESTE repositório tenha mudado nada. Como o
+ * `.json` é guardado por `git diff --exit-code`, deixar o caminho interno
+ * dentro dele transformaria uma atualização de dependência num guarda
+ * vermelho — e um guarda que fica vermelho por motivo errado é desligado.
+ */
+function collapsePackagePath(path: string): string {
+  const match = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)(?:\/.*)?$/.exec(path)
+  return match?.[1] ?? path
+}
+
 function normalise(raw: string): string {
   const parsed = JSON.parse(raw) as { modules?: readonly CruiseModule[] }
   const modules = [...(parsed.modules ?? [])]
     .map((module) => ({
-      source: module.source.replace(WINDOWS_SEPARATOR, '/'),
-      dependencies: [...(module.dependencies ?? [])]
-        .map((dependency) => dependency.resolved.replace(WINDOWS_SEPARATOR, '/'))
-        .sort((left, right) => left.localeCompare(right)),
+      source: collapsePackagePath(module.source.replace(WINDOWS_SEPARATOR, '/')),
+      dependencies: [
+        ...new Set(
+          (module.dependencies ?? []).map((dependency) =>
+            collapsePackagePath(dependency.resolved.replace(WINDOWS_SEPARATOR, '/')),
+          ),
+        ),
+      ].sort((left, right) => left.localeCompare(right)),
     }))
     .sort((left, right) => left.source.localeCompare(right.source))
   return `${JSON.stringify({ modules }, null, 2)}\n`
@@ -69,6 +89,37 @@ function normalise(raw: string): string {
 requireAll([architecturesExist(repositoryRoot)], 'yarn graph')
 
 mkdirSync(outputDirectory, { recursive: true })
+
+// POR QUE OS `.spec.ts` FICAM DE FORA DO GRAFO VERSIONADO.
+//
+// É o mesmo argumento que põe `.spec.ts` fora do `from` das regras do
+// depcruise, e ele está escrito por extenso no `.dependency-cruiser.js`: a
+// Regra da Dependência governa o CÓDIGO DE PRODUÇÃO — o que o sistema montado
+// conhece. Um spec de `application/` que instancia o repositório em memória
+// para exercitar o serviço não faz a camada de aplicação conhecer a
+// infraestrutura em produção.
+//
+// Sem este filtro o grafo do `02-ddd` publica uma aresta
+// `application --> infrastructure` que vem de um arquivo de teste, e qualquer
+// leitor do README conclui, com razão, que a arquitetura está furada. O grafo
+// passaria a dizer uma coisa que a regra não diz — que é exatamente o modo de
+// falha "afirmação errada sobrevivendo na prosa" que este repositório tem um
+// guarda inteiro para impedir.
+//
+// O que um teste importa NÃO fica sem medida: `isolation.<arch>.*` conta
+// exatamente o fecho de imports dos specs, e é lá que esse número é comparado
+// entre as duas arquiteturas.
+// UMA OPÇÃO SÓ, E ELA REPETE O `exclude` DA CONFIGURAÇÃO. Uma opção de CLI do
+// depcruise SUBSTITUI a da configuração, não se soma a ela — descoberto do
+// jeito certo, vendo o resultado: a primeira versão disto passava também
+// `--do-not-follow '\.spec\.ts$'`, o que apagou o `doNotFollow: node_modules`
+// da configuração e fez o grafo do `02-ddd` sair com 300 KB de miolo do Nest
+// em vez de cinco caixas. Por isso os três padrões originais estão repetidos
+// aqui dentro: tirá-los seria desligá-los.
+const WITHOUT_SPECS = [
+  '--exclude',
+  '\\.spec\\.ts$|^\\.yarn/|^\\.git/|^medicao/fixtures/depcruise/',
+]
 
 for (const [architecture, root] of Object.entries(ARCHITECTURE_ROOTS) as ReadonlyArray<
   [Architecture, string]
@@ -79,6 +130,7 @@ for (const [architecture, root] of Object.entries(ARCHITECTURE_ROOTS) as Readonl
       root,
       '--config',
       '.dependency-cruiser.js',
+      ...WITHOUT_SPECS,
       '--output-type',
       'mermaid',
       '--collapse',
@@ -88,7 +140,16 @@ for (const [architecture, root] of Object.entries(ARCHITECTURE_ROOTS) as Readonl
   )
   writeFileSync(
     join(outputDirectory, `${architecture}.json`),
-    normalise(depcruise([root, '--config', '.dependency-cruiser.js', '--output-type', 'json'])),
+    normalise(
+      depcruise([
+        root,
+        '--config',
+        '.dependency-cruiser.js',
+        ...WITHOUT_SPECS,
+        '--output-type',
+        'json',
+      ]),
+    ),
     'utf8',
   )
 }

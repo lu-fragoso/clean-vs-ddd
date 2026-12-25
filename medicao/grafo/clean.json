@@ -1,0 +1,328 @@
+{
+  "modules": [
+    {
+      "source": "01-clean/adapters/http/http-responder.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/adapters/http/prescription-controller.ts",
+      "dependencies": [
+        "01-clean/adapters/http/http-responder.ts",
+        "01-clean/adapters/http/prescription-presenter.ts",
+        "01-clean/adapters/http/prescription-request.ts",
+        "01-clean/adapters/injection-tokens.ts",
+        "01-clean/usecases/errors.ts",
+        "01-clean/usecases/issue-prescription.ts",
+        "01-clean/usecases/outcome.ts",
+        "01-clean/usecases/renew-prescription.ts",
+        "node_modules/@nestjs/common"
+      ]
+    },
+    {
+      "source": "01-clean/adapters/http/prescription-presenter.ts",
+      "dependencies": [
+        "01-clean/usecases/outcome.ts"
+      ]
+    },
+    {
+      "source": "01-clean/adapters/http/prescription-request.ts",
+      "dependencies": [
+        "01-clean/usecases/commands.ts"
+      ]
+    },
+    {
+      "source": "01-clean/adapters/in-memory/in-memory-drug-interaction-repository.ts",
+      "dependencies": [
+        "01-clean/adapters/seed-data.ts",
+        "01-clean/entities/drug-interaction.ts",
+        "01-clean/usecases/ports/drug-interaction-repository.ts"
+      ]
+    },
+    {
+      "source": "01-clean/adapters/in-memory/in-memory-medication-repository.ts",
+      "dependencies": [
+        "01-clean/adapters/seed-data.ts",
+        "01-clean/entities/medication.ts",
+        "01-clean/usecases/ports/medication-repository.ts"
+      ]
+    },
+    {
+      "source": "01-clean/adapters/in-memory/in-memory-patient-repository.ts",
+      "dependencies": [
+        "01-clean/adapters/seed-data.ts",
+        "01-clean/entities/patient.ts",
+        "01-clean/usecases/ports/patient-repository.ts"
+      ]
+    },
+    {
+      "source": "01-clean/adapters/in-memory/in-memory-practitioner-repository.ts",
+      "dependencies": [
+        "01-clean/adapters/seed-data.ts",
+        "01-clean/entities/crm.ts",
+        "01-clean/entities/practitioner.ts",
+        "01-clean/usecases/ports/practitioner-repository.ts"
+      ]
+    },
+    {
+      "source": "01-clean/adapters/in-memory/in-memory-prescription-repository.ts",
+      "dependencies": [
+        "01-clean/entities/prescription.ts",
+        "01-clean/usecases/ports/prescription-repository.ts"
+      ]
+    },
+    {
+      "source": "01-clean/adapters/injection-tokens.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/adapters/seed-data.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/adapters/sequential-identifier-generator.ts",
+      "dependencies": [
+        "01-clean/entities/prescription.ts",
+        "01-clean/usecases/ports/identifier-generator.ts"
+      ]
+    },
+    {
+      "source": "01-clean/entities/active-ingredient.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/entities/crm.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/entities/dosage.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/entities/drug-interaction.ts",
+      "dependencies": [
+        "01-clean/entities/active-ingredient.ts"
+      ]
+    },
+    {
+      "source": "01-clean/entities/medication.ts",
+      "dependencies": [
+        "01-clean/entities/active-ingredient.ts",
+        "01-clean/entities/dosage.ts"
+      ]
+    },
+    {
+      "source": "01-clean/entities/patient.ts",
+      "dependencies": [
+        "01-clean/entities/active-ingredient.ts"
+      ]
+    },
+    {
+      "source": "01-clean/entities/practitioner.ts",
+      "dependencies": [
+        "01-clean/entities/crm.ts"
+      ]
+    },
+    {
+      "source": "01-clean/entities/prescription-date.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/entities/prescription-rules.ts",
+      "dependencies": [
+        "01-clean/entities/drug-interaction.ts",
+        "01-clean/entities/prescription.ts",
+        "01-clean/entities/rule-violation.ts"
+      ]
+    },
+    {
+      "source": "01-clean/entities/prescription.ts",
+      "dependencies": [
+        "01-clean/entities/active-ingredient.ts",
+        "01-clean/entities/dosage.ts",
+        "01-clean/entities/medication.ts",
+        "01-clean/entities/patient.ts",
+        "01-clean/entities/practitioner.ts",
+        "01-clean/entities/prescription-date.ts"
+      ]
+    },
+    {
+      "source": "01-clean/entities/renewal-policy.ts",
+      "dependencies": [
+        "01-clean/entities/prescription-date.ts",
+        "01-clean/entities/prescription.ts",
+        "01-clean/entities/rule-violation.ts"
+      ]
+    },
+    {
+      "source": "01-clean/entities/rule-violation.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/infrastructure/clean.module.ts",
+      "dependencies": [
+        "01-clean/adapters/http/prescription-controller.ts",
+        "01-clean/adapters/in-memory/in-memory-drug-interaction-repository.ts",
+        "01-clean/adapters/in-memory/in-memory-medication-repository.ts",
+        "01-clean/adapters/in-memory/in-memory-patient-repository.ts",
+        "01-clean/adapters/in-memory/in-memory-practitioner-repository.ts",
+        "01-clean/adapters/in-memory/in-memory-prescription-repository.ts",
+        "01-clean/adapters/injection-tokens.ts",
+        "01-clean/adapters/seed-data.ts",
+        "01-clean/adapters/sequential-identifier-generator.ts",
+        "01-clean/entities/renewal-policy.ts",
+        "01-clean/infrastructure/configuration.ts",
+        "01-clean/infrastructure/injection-tokens.ts",
+        "01-clean/infrastructure/seed-file-reader.ts",
+        "01-clean/usecases/issue-prescription.ts",
+        "01-clean/usecases/ports/drug-interaction-repository.ts",
+        "01-clean/usecases/ports/identifier-generator.ts",
+        "01-clean/usecases/ports/medication-repository.ts",
+        "01-clean/usecases/ports/patient-repository.ts",
+        "01-clean/usecases/ports/practitioner-repository.ts",
+        "01-clean/usecases/ports/prescription-repository.ts",
+        "01-clean/usecases/prescription-assembler.ts",
+        "01-clean/usecases/renew-prescription.ts",
+        "node_modules/@nestjs/common"
+      ]
+    },
+    {
+      "source": "01-clean/infrastructure/configuration.ts",
+      "dependencies": [
+        "path"
+      ]
+    },
+    {
+      "source": "01-clean/infrastructure/injection-tokens.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/infrastructure/seed-file-reader.ts",
+      "dependencies": [
+        "01-clean/adapters/seed-data.ts",
+        "fs"
+      ]
+    },
+    {
+      "source": "01-clean/main.ts",
+      "dependencies": [
+        "01-clean/infrastructure/clean.module.ts",
+        "01-clean/infrastructure/configuration.ts",
+        "node_modules/@nestjs/core",
+        "node_modules/reflect-metadata"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/commands.ts",
+      "dependencies": [
+        "01-clean/entities/medication.ts",
+        "01-clean/entities/patient.ts",
+        "01-clean/entities/practitioner.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/errors.ts",
+      "dependencies": []
+    },
+    {
+      "source": "01-clean/usecases/issue-prescription.ts",
+      "dependencies": [
+        "01-clean/entities/prescription-rules.ts",
+        "01-clean/usecases/commands.ts",
+        "01-clean/usecases/outcome.ts",
+        "01-clean/usecases/ports/drug-interaction-repository.ts",
+        "01-clean/usecases/ports/prescription-repository.ts",
+        "01-clean/usecases/prescription-assembler.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/outcome.ts",
+      "dependencies": [
+        "01-clean/entities/prescription.ts",
+        "01-clean/entities/rule-violation.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/ports/drug-interaction-repository.ts",
+      "dependencies": [
+        "01-clean/entities/drug-interaction.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/ports/identifier-generator.ts",
+      "dependencies": [
+        "01-clean/entities/prescription.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/ports/medication-repository.ts",
+      "dependencies": [
+        "01-clean/entities/medication.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/ports/patient-repository.ts",
+      "dependencies": [
+        "01-clean/entities/patient.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/ports/practitioner-repository.ts",
+      "dependencies": [
+        "01-clean/entities/practitioner.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/ports/prescription-repository.ts",
+      "dependencies": [
+        "01-clean/entities/prescription.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/prescription-assembler.ts",
+      "dependencies": [
+        "01-clean/entities/dosage.ts",
+        "01-clean/entities/prescription-date.ts",
+        "01-clean/entities/prescription.ts",
+        "01-clean/usecases/commands.ts",
+        "01-clean/usecases/errors.ts",
+        "01-clean/usecases/ports/identifier-generator.ts",
+        "01-clean/usecases/ports/medication-repository.ts",
+        "01-clean/usecases/ports/patient-repository.ts",
+        "01-clean/usecases/ports/practitioner-repository.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/renew-prescription.ts",
+      "dependencies": [
+        "01-clean/entities/prescription-date.ts",
+        "01-clean/entities/prescription-rules.ts",
+        "01-clean/entities/renewal-policy.ts",
+        "01-clean/usecases/commands.ts",
+        "01-clean/usecases/outcome.ts",
+        "01-clean/usecases/ports/drug-interaction-repository.ts",
+        "01-clean/usecases/ports/prescription-repository.ts",
+        "01-clean/usecases/prescription-assembler.ts"
+      ]
+    },
+    {
+      "source": "fs",
+      "dependencies": []
+    },
+    {
+      "source": "node_modules/@nestjs/common",
+      "dependencies": []
+    },
+    {
+      "source": "node_modules/@nestjs/core",
+      "dependencies": []
+    },
+    {
+      "source": "node_modules/reflect-metadata",
+      "dependencies": []
+    },
+    {
+      "source": "path",
+      "dependencies": []
+    }
+  ]
+}

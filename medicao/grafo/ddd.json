@@ -1,0 +1,310 @@
+{
+  "modules": [
+    {
+      "source": "02-ddd/application/issue-prescription-service.ts",
+      "dependencies": [
+        "02-ddd/application/prescribing-context-assembler.ts",
+        "02-ddd/application/prescription-commands.ts",
+        "02-ddd/domain/model/prescription.ts",
+        "02-ddd/domain/repositories/prescription-repository.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/application/prescribing-context-assembler.ts",
+      "dependencies": [
+        "02-ddd/application/prescription-commands.ts",
+        "02-ddd/application/unknown-reference.ts",
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/model/dosage.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/prescribing-context.ts",
+        "02-ddd/domain/model/prescription-date.ts",
+        "02-ddd/domain/model/prescription.ts",
+        "02-ddd/domain/repositories/drug-interaction-repository.ts",
+        "02-ddd/domain/repositories/medication-repository.ts",
+        "02-ddd/domain/repositories/patient-repository.ts",
+        "02-ddd/domain/repositories/practitioner-repository.ts",
+        "02-ddd/domain/services/severe-interaction-policy.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/application/prescription-commands.ts",
+      "dependencies": []
+    },
+    {
+      "source": "02-ddd/application/renew-prescription-service.ts",
+      "dependencies": [
+        "02-ddd/application/prescribing-context-assembler.ts",
+        "02-ddd/application/prescription-commands.ts",
+        "02-ddd/domain/model/prescription-date.ts",
+        "02-ddd/domain/model/prescription.ts",
+        "02-ddd/domain/model/renewal-policy.ts",
+        "02-ddd/domain/repositories/prescription-repository.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/application/unknown-reference.ts",
+      "dependencies": []
+    },
+    {
+      "source": "02-ddd/domain/errors/invariant-violation.ts",
+      "dependencies": []
+    },
+    {
+      "source": "02-ddd/domain/errors/prescription-rejected.ts",
+      "dependencies": [
+        "02-ddd/domain/model/identifiers.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/crm.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/dosage.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/drug-interaction.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/model/identifiers.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/identifiers.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/medication.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/prescribed-medication.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/patient.ts",
+      "dependencies": [
+        "02-ddd/domain/model/identifiers.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/practitioner.ts",
+      "dependencies": [
+        "02-ddd/domain/model/crm.ts",
+        "02-ddd/domain/model/identifiers.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/prescribed-medication.ts",
+      "dependencies": [
+        "02-ddd/domain/model/dosage.ts",
+        "02-ddd/domain/model/identifiers.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/prescribing-context.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/medication.ts",
+        "02-ddd/domain/model/patient.ts",
+        "02-ddd/domain/model/practitioner.ts",
+        "02-ddd/domain/services/severe-interaction-policy.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/prescription-date.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/prescription-item.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/prescription-rejected.ts",
+        "02-ddd/domain/model/dosage.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/prescribed-medication.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/prescription.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/errors/prescription-rejected.ts",
+        "02-ddd/domain/model/dosage.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/prescribing-context.ts",
+        "02-ddd/domain/model/prescription-date.ts",
+        "02-ddd/domain/model/prescription-item.ts",
+        "02-ddd/domain/model/renewal-policy.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/renewal-policy.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/model/prescription-date.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/repositories/drug-interaction-repository.ts",
+      "dependencies": [
+        "02-ddd/domain/model/drug-interaction.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/repositories/medication-repository.ts",
+      "dependencies": [
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/medication.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/repositories/patient-repository.ts",
+      "dependencies": [
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/patient.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/repositories/practitioner-repository.ts",
+      "dependencies": [
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/practitioner.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/repositories/prescription-repository.ts",
+      "dependencies": [
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/prescription.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/services/severe-interaction-policy.ts",
+      "dependencies": [
+        "02-ddd/domain/model/drug-interaction.ts",
+        "02-ddd/domain/model/identifiers.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/in-memory-prescription-repository.ts",
+      "dependencies": [
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/prescription.ts",
+        "02-ddd/domain/repositories/prescription-repository.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/seed-source.ts",
+      "dependencies": [
+        "02-ddd/domain/model/crm.ts",
+        "02-ddd/domain/model/drug-interaction.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/medication.ts",
+        "02-ddd/domain/model/patient.ts",
+        "02-ddd/domain/model/practitioner.ts",
+        "02-ddd/domain/model/renewal-policy.ts",
+        "fs",
+        "path"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/seeded-repositories.ts",
+      "dependencies": [
+        "02-ddd/domain/model/drug-interaction.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/medication.ts",
+        "02-ddd/domain/model/patient.ts",
+        "02-ddd/domain/model/practitioner.ts",
+        "02-ddd/domain/repositories/drug-interaction-repository.ts",
+        "02-ddd/domain/repositories/medication-repository.ts",
+        "02-ddd/domain/repositories/patient-repository.ts",
+        "02-ddd/domain/repositories/practitioner-repository.ts",
+        "02-ddd/infrastructure/seed-source.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/main.ts",
+      "dependencies": [
+        "02-ddd/service/prescription-module.ts",
+        "node_modules/@nestjs/core",
+        "node_modules/reflect-metadata"
+      ]
+    },
+    {
+      "source": "02-ddd/service/prescription-controller.ts",
+      "dependencies": [
+        "02-ddd/application/issue-prescription-service.ts",
+        "02-ddd/application/prescription-commands.ts",
+        "02-ddd/application/renew-prescription-service.ts",
+        "02-ddd/service/prescription-presenter.ts",
+        "02-ddd/service/tokens.ts",
+        "node_modules/@nestjs/common"
+      ]
+    },
+    {
+      "source": "02-ddd/service/prescription-module.ts",
+      "dependencies": [
+        "02-ddd/application/issue-prescription-service.ts",
+        "02-ddd/application/prescribing-context-assembler.ts",
+        "02-ddd/application/renew-prescription-service.ts",
+        "02-ddd/domain/model/renewal-policy.ts",
+        "02-ddd/domain/repositories/drug-interaction-repository.ts",
+        "02-ddd/domain/repositories/medication-repository.ts",
+        "02-ddd/domain/repositories/patient-repository.ts",
+        "02-ddd/domain/repositories/practitioner-repository.ts",
+        "02-ddd/domain/repositories/prescription-repository.ts",
+        "02-ddd/infrastructure/in-memory-prescription-repository.ts",
+        "02-ddd/infrastructure/seed-source.ts",
+        "02-ddd/infrastructure/seeded-repositories.ts",
+        "02-ddd/service/prescription-controller.ts",
+        "02-ddd/service/tokens.ts",
+        "node_modules/@nestjs/common"
+      ]
+    },
+    {
+      "source": "02-ddd/service/prescription-presenter.ts",
+      "dependencies": [
+        "02-ddd/application/prescription-commands.ts",
+        "02-ddd/application/unknown-reference.ts",
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/errors/prescription-rejected.ts",
+        "node_modules/@nestjs/common"
+      ]
+    },
+    {
+      "source": "02-ddd/service/tokens.ts",
+      "dependencies": []
+    },
+    {
+      "source": "fs",
+      "dependencies": []
+    },
+    {
+      "source": "node_modules/@nestjs/common",
+      "dependencies": []
+    },
+    {
+      "source": "node_modules/@nestjs/core",
+      "dependencies": []
+    },
+    {
+      "source": "node_modules/reflect-metadata",
+      "dependencies": []
+    },
+    {
+      "source": "path",
+      "dependencies": []
+    }
+  ]
+}

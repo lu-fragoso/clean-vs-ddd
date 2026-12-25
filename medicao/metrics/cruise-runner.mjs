@@ -26,12 +26,19 @@ import { resolve } from 'node:path'
 import { cruise } from 'dependency-cruiser'
 import extractTsConfig from 'dependency-cruiser/config-utl/extract-ts-config'
 
-const [, , baseDirectoryArgument, repositoryRootArgument] = process.argv
+const [, , baseDirectoryArgument, repositoryRootArgument, ...entryArguments] = process.argv
 
 if (!baseDirectoryArgument || !repositoryRootArgument) {
-  process.stderr.write('usage: node cruise-runner.mjs <baseDir> <repositoryRoot>\n')
+  process.stderr.write('usage: node cruise-runner.mjs <baseDir> <repositoryRoot> [entry...]\n')
   process.exit(2)
 }
+
+// Sem entrada explícita, cruza o diretório inteiro — é o que as fixtures
+// negativas precisam. COM entrada, cruza o fecho transitivo a partir daquele
+// arquivo, que é o que a métrica de isolamento do domínio precisa: o conjunto
+// de módulos que um spec arrasta consigo. São duas perguntas diferentes feitas
+// à mesma ferramenta, e por isso elas compartilham este processo filho.
+const entries = entryArguments.length > 0 ? entryArguments : ['.']
 
 const repositoryRoot = resolve(repositoryRootArgument)
 const baseDirectory = resolve(baseDirectoryArgument)
@@ -46,7 +53,7 @@ const configuration = require('./.dependency-cruiser.js')
 const tsConfig = extractTsConfig(resolve(repositoryRoot, 'tsconfig.json'))
 
 const result = await cruise(
-  ['.'],
+  entries,
   {
     ...configuration.options,
     ruleSet: { forbidden: configuration.forbidden },

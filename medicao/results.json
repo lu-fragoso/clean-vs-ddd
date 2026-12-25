@@ -1,0 +1,93 @@
+{
+  "notes": [
+    "O ARTEFATO VERSIONADO deste repositório. Gerado por `yarn medir`, guardado",
+    "no CI por `git diff --exit-code`. Nenhum número do README, do",
+    "`medicao/README.md` ou do ADR pode existir sem campo correspondente aqui.",
+    "",
+    "ESTADO: Task 3. Os três blocos que não dependem de diff entre tags estão",
+    "preenchidos. `change.open` entra na Task 4, `infraSwap` na Task 5, e",
+    "`change.sealed`, `draw` e `seamsUsedOnlyByTheDrawnChange` na Task 6.",
+    "",
+    "CONTAGEM DE CAMADAS E DE REGRAS ENTRE ARQUITETURAS É COMPARÁVEL COMO",
+    "CONTAGEM E NÃO COMO SEMÂNTICA. A camada `entities` do Clean e a camada",
+    "`domain` do DDD ocupam a mesma posição e não são o mesmo objeto; quatro",
+    "regras de um lado e quatro do outro não dizem que os dois são igualmente",
+    "rígidos. O que se compara é \"cada lado violou a sua própria regra",
+    "declarada?\" (0 nos dois) e \"cada regra declarada tem fixture que a",
+    "dispara?\".",
+    "",
+    "ORDEM DE IMPLEMENTAÇÃO, registrada porque o plano a trata como",
+    "contramedida de viés: o `01-clean` foi escrito na Task 2 e o `02-ddd` na",
+    "Task 3, por AGENTES SEPARADOS, e o do `02-ddd` foi proibido de ler o",
+    "`01-clean` — ele construiu a partir do glossário e da tabela de",
+    "conformidade. A mudança #2 inverte a ordem."
+  ],
+  "schemaVersion": 1,
+  "architectures": [
+    "clean",
+    "ddd"
+  ],
+  "conformanceCases": 13,
+  "isolation": {
+    "clean": {
+      "specFile": "01-clean/entities/severe-drug-interaction.spec.ts",
+      "rule": "R2",
+      "expectedCode": "DRUG_INTERACTION",
+      "layer": "clean/entities",
+      "arrangeStatements": 10,
+      "importClosureModules": 12,
+      "frameworkModulesInClosure": 0,
+      "collaboratorDoublesRequired": 0
+    },
+    "ddd": {
+      "specFile": "02-ddd/domain/model/severe-drug-interaction.spec.ts",
+      "rule": "R2",
+      "expectedCode": "DRUG_INTERACTION",
+      "layer": "ddd/domain",
+      "arrangeStatements": 10,
+      "importClosureModules": 17,
+      "frameworkModulesInClosure": 0,
+      "collaboratorDoublesRequired": 0
+    }
+  },
+  "dependencyRule": {
+    "clean": {
+      "rulesDeclared": 4,
+      "rulesWithNegativeFixture": 4,
+      "crossCuttingRulesDeclared": 3,
+      "violations": 0,
+      "violatedRules": [],
+      "filesUnclassified": 0,
+      "layersDeclared": 4
+    },
+    "ddd": {
+      "rulesDeclared": 4,
+      "rulesWithNegativeFixture": 4,
+      "crossCuttingRulesDeclared": 3,
+      "violations": 0,
+      "violatedRules": [],
+      "filesUnclassified": 0,
+      "layersDeclared": 4
+    }
+  },
+  "baselineSeams": {
+    "clean": {
+      "total": 22,
+      "byLayer": {
+        "adapters": 9,
+        "entities": 1,
+        "usecases": 12
+      },
+      "filesScanned": 41
+    },
+    "ddd": {
+      "total": 22,
+      "byLayer": {
+        "application": 6,
+        "domain": 15,
+        "service": 1
+      },
+      "filesScanned": 34
+    }
+  }
+}

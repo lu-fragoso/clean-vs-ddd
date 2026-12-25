@@ -19,12 +19,23 @@
     "ESTADO: só o lado Clean está preenchido. `isolation.ddd` entra na Task 3,",
     "junto com o guarda que compara os dois `expectedCode`. As tags de ponta de",
     "cada medição (`measure/change-1/clean` e companhia) entram aqui a partir",
-    "da Task 4, quando passam a existir."
+    "da Task 4, quando passam a existir.",
+    "",
+    "ESTADO NA TASK 3: os dois lados estão preenchidos, e",
+    "`assertBothSidesExerciseTheSameRule`, em `medicao/metrics/isolation.ts`,",
+    "é o guarda que exige `rule` e `expectedCode` iguais entre eles — com",
+    "falha construída em `medicao/medicao.spec.ts`, porque um guarda sem falha",
+    "construída é decoração."
   ],
 
   "isolation": {
     "clean": {
       "specFile": "01-clean/entities/severe-drug-interaction.spec.ts",
+      "rule": "R2",
+      "expectedCode": "DRUG_INTERACTION"
+    },
+    "ddd": {
+      "specFile": "02-ddd/domain/model/severe-drug-interaction.spec.ts",
       "rule": "R2",
       "expectedCode": "DRUG_INTERACTION"
     }

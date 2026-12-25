@@ -128,6 +128,29 @@ export function cruiseDirectory(repositoryRoot: string, directory: string): Crui
   return JSON.parse(stdout) as CruiseOutcome
 }
 
+/**
+ * Cruza a partir de UM arquivo e devolve o fecho transitivo dele.
+ *
+ * É a mesma ferramenta e o mesmo conjunto de regras de `cruiseDirectory`, com
+ * outra pergunta: não "o que este diretório viola" e sim "o que este arquivo
+ * arrasta consigo". É assim que `isolation.<arch>.importClosureModules` e
+ * `frameworkModulesInClosure` são contados — pelo grafo, e não por uma leitura
+ * dos `import` do topo do arquivo, que pararia no primeiro nível.
+ *
+ * `node_modules` continua em `doNotFollow` e não em `exclude`: os pacotes
+ * ficam no grafo como folha, que é o que permite CONTAR o framework no fecho.
+ * Com `exclude`, o número de módulos de framework seria sempre zero — a mesma
+ * armadilha que a Task 2 encontrou na regra de dependência.
+ */
+export function cruiseEntry(repositoryRoot: string, entry: string): CruiseOutcome {
+  const stdout = execFileSync(
+    process.execPath,
+    [resolve(repositoryRoot, CRUISE_RUNNER), resolve(repositoryRoot), resolve(repositoryRoot), entry],
+    { encoding: 'utf8', cwd: repositoryRoot, maxBuffer: 64 * 1024 * 1024 },
+  )
+  return JSON.parse(stdout) as CruiseOutcome
+}
+
 /** Os nomes das regras que dispararam, sem repetição e ordenados. */
 export function violatedRuleNames(outcome: CruiseOutcome): readonly string[] {
   return [...new Set(outcome.violations.map((violation) => violation.rule))].sort((left, right) =>

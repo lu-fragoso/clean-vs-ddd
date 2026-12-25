@@ -1,0 +1,35 @@
+flowchart LR
+
+subgraph 02_ddd["02-ddd"]
+  02_ddd_application["application"]
+  02_ddd_domain["domain"]
+  02_ddd_infrastructure["infrastructure"]
+  02_ddd_main_ts["main.ts"]
+  02_ddd_service["service"]
+end
+fs["fs"]
+subgraph node_modules["node_modules"]
+  subgraph node_modules__nestjs["@nestjs"]
+    subgraph node_modules__nestjs_common["common"]
+      node_modules__nestjs_common_index_js["index.js"]
+    end
+    subgraph node_modules__nestjs_core["core"]
+      node_modules__nestjs_core_index_js["index.js"]
+    end
+  end
+  subgraph node_modules_reflect_metadata["reflect-metadata"]
+    node_modules_reflect_metadata_Reflect_js["Reflect.js"]
+  end
+end
+path["path"]
+02_ddd_application-->02_ddd_domain
+02_ddd_infrastructure-->02_ddd_domain
+02_ddd_infrastructure-->fs
+02_ddd_infrastructure-->path
+02_ddd_main_ts-->02_ddd_service
+02_ddd_main_ts-->node_modules__nestjs_core_index_js
+02_ddd_main_ts-->node_modules_reflect_metadata_Reflect_js
+02_ddd_service-->02_ddd_application
+02_ddd_service-->02_ddd_domain
+02_ddd_service-->02_ddd_infrastructure
+02_ddd_service-->node_modules__nestjs_common_index_js

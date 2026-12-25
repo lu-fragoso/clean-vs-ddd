@@ -61,7 +61,21 @@ jobs:
 
       - run: yarn test
 
-      # O par `yarn medir` + `git diff --exit-code` sobre `medicao/results.json`
-      # e `medicao/grafo/` entra na Task 4, quando passa a existir o que medir.
-      # Até lá, `yarn medir` sai com erro de propósito, explicando o que falta —
-      # não pode entrar aqui sem derrubar o CI por um motivo que não é defeito.
+      # O PAR QUE TRANSFORMA O MEDIDOR EM GUARDA, ligado na Task 3, quando as
+      # duas arquiteturas passaram a existir e a medição passou a ter objeto.
+      #
+      # Gerar o artefato e comparar com o que está versionado é o que impede
+      # `medicao/results.json` de envelhecer em silêncio enquanto o ADR cita os
+      # números dele. Se alguém mudar o código e não rodar `yarn medir`, o diff
+      # acusa aqui — e, mais importante, se o artefato NÃO for reprodutível (um
+      # relógio, um `Math.random()`, uma glob sem ordem), ele acusa igual, na
+      # primeira execução. É o guarda de determinismo e o guarda de atualidade
+      # ao mesmo tempo.
+      #
+      # `yarn graph` entra no mesmo passo porque `medicao/grafo/*.mmd` é o que
+      # o README renderiza: um grafo desatualizado é uma afirmação errada
+      # sobrevivendo na prosa, que é o modo de falha que este repositório já
+      # viu duas vezes no repo irmão.
+      - run: yarn medir
+      - run: yarn graph
+      - run: git diff --exit-code medicao/results.json medicao/grafo/

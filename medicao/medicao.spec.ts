@@ -28,6 +28,13 @@ import {
 } from './metrics/diff.ts'
 import { assertEverythingClassified, classify, classifyAll } from './metrics/layers.ts'
 import {
+  assertBothSidesExerciseTheSameRule,
+  countArrangeStatements,
+  countCollaboratorDoubles,
+  loadMeasurementPoints,
+  type IsolationPoint,
+} from './metrics/isolation.ts'
+import {
   assertSuiteActuallyRan,
   classifyReplayFailures,
   createVitestRunner,
@@ -477,32 +484,116 @@ describe('measurement points', () => {
     isolation: Record<string, { specFile: string; rule: string; expectedCode: string }>
   }
 
-  it('points the clean isolation spec at a file that exists', () => {
-    const clean = points.isolation['clean']
-    expect(clean, 'medicao/pontos.json has no isolation.clean').toBeDefined()
-    expect(existsSync(join(REPOSITORY_ROOT, clean?.specFile ?? ''))).toBe(true)
+  it('points both isolation specs at files that exist', () => {
+    for (const architecture of ['clean', 'ddd']) {
+      const point = points.isolation[architecture]
+      expect(point, `medicao/pontos.json has no isolation.${architecture}`).toBeDefined()
+      expect(existsSync(join(REPOSITORY_ROOT, point?.specFile ?? '')), architecture).toBe(true)
+    }
   })
 
-  it('keeps the clean isolation spec inside the entities layer', () => {
+  it('keeps each isolation spec in the innermost layer of its own architecture', () => {
     // O classificador de camadas e o ponteiro de medicao tem de concordar: um
-    // spec de isolamento que escorregasse para `usecases/` mediria outra coisa
-    // e continuaria verde.
+    // spec de isolamento que escorregasse para `usecases/` ou para
+    // `application/` mediria outra coisa e continuaria verde.
     expect(classify(points.isolation['clean']?.specFile ?? '')).toEqual({
       architecture: 'clean',
       layer: 'entities',
     })
+    expect(classify(points.isolation['ddd']?.specFile ?? '')).toEqual({
+      architecture: 'ddd',
+      layer: 'domain',
+    })
   })
 
-  it('exercises R2, the rule both architectures must share', () => {
-    const clean = points.isolation['clean']
-    expect(clean?.rule).toBe('R2')
-    expect(clean?.expectedCode).toBe('DRUG_INTERACTION')
-    // O ponteiro diz que o arquivo exercita R2; esta assercao confere que o
-    // arquivo de fato menciona o codigo. E um guarda fraco de proposito - o
-    // guarda forte e o da Task 3, que compara os `expectedCode` dos dois lados
-    // e roda os dois specs.
-    const source = readFileSync(join(REPOSITORY_ROOT, clean?.specFile ?? ''), 'utf8')
-    expect(source).toContain('DRUG_INTERACTION')
+  it('exercises R2 on both sides, the rule the two architectures must share', () => {
+    for (const architecture of ['clean', 'ddd']) {
+      const point = points.isolation[architecture]
+      expect(point?.rule, architecture).toBe('R2')
+      expect(point?.expectedCode, architecture).toBe('DRUG_INTERACTION')
+      // O ponteiro diz que o arquivo exercita R2; esta assercao confere que o
+      // arquivo de fato menciona o codigo. E um guarda fraco de proposito - o
+      // forte e a propria suite, que roda os dois specs em todo `yarn test`.
+      const source = readFileSync(join(REPOSITORY_ROOT, point?.specFile ?? ''), 'utf8')
+      expect(source, architecture).toContain('DRUG_INTERACTION')
+    }
+  })
+
+  it('accepts the real pontos.json', () => {
+    expect(() => assertBothSidesExerciseTheSameRule(loadMeasurementPoints(REPOSITORY_ROOT))).not.toThrow()
+  })
+
+  it('goes red when the two sides stop exercising the same rule', () => {
+    // A FALHA CONSTRUIDA, e nao imaginada. Medir isolamento com cada lado
+    // exercitando uma regra diferente compararia duas coisas e chamaria o
+    // resultado de comparacao - e os numeros sairiam com cara de resultado.
+    // E a mesma classe de falha que o `assertSameComposedView` do repositorio
+    // irmao existe para impedir.
+    const real = loadMeasurementPoints(REPOSITORY_ROOT)
+    const cleanPoint = real.isolation['clean'] as IsolationPoint
+
+    expect(() =>
+      assertBothSidesExerciseTheSameRule({
+        isolation: { clean: cleanPoint, ddd: { ...cleanPoint, rule: 'R3' } },
+      }),
+    ).toThrow(/different rules/)
+
+    expect(() =>
+      assertBothSidesExerciseTheSameRule({
+        isolation: {
+          clean: cleanPoint,
+          ddd: { ...cleanPoint, expectedCode: 'MAX_DURATION_EXCEEDED' },
+        },
+      }),
+    ).toThrow(/different codes/)
+
+    // E quando um dos lados simplesmente nao esta la: zero medicoes tem cara
+    // de sucesso, e e por isso que isto tambem lanca.
+    expect(() =>
+      assertBothSidesExerciseTheSameRule({ isolation: { clean: cleanPoint } }),
+    ).toThrow(/no isolation point for: ddd/)
+  })
+})
+
+describe('isolation counters', () => {
+  // As duas contagens heuristicas, sobre texto literal. Elas precisam ser as
+  // MESMAS dos dois lados - e o unico jeito de alguem conferir o que elas
+  // contam e ver um exemplo com a resposta escrita ao lado.
+  it('counts arrange statements up to the first expect, ignoring imports and test structure', () => {
+    const source = [
+      "import { describe, expect, it } from 'vitest'",
+      '',
+      '// um comentario nao e um statement',
+      "describe('x', () => {",
+      "  it('y', () => {",
+      '    const one = build()',
+      '    const two = {',
+      '      nested: 1,',
+      '    }',
+      '    await ready()',
+      '    expect(one).toBe(two)',
+      '    const afterTheAssertion = 3',
+      '  })',
+      '})',
+    ].join('\n')
+
+    // `const one`, `const two` e `await ready()`. A linha `nested: 1,` nao
+    // comeca statement, o `import` e contado por `importClosureModules`, o
+    // `describe`/`it` e ritual, e o que vem DEPOIS do primeiro `expect(` nao e
+    // arranjo.
+    expect(countArrangeStatements(source)).toBe(3)
+  })
+
+  it('counts a collaborator double only when the spec constructs it', () => {
+    expect(countCollaboratorDoubles('const repository = new InMemoryRepository()')).toBe(1)
+    expect(
+      countCollaboratorDoubles('const a = new FakeClock()\nconst b = new StubMailer()'),
+    ).toBe(2)
+    // Mencionar o tipo nao e instanciar um dublê.
+    expect(countCollaboratorDoubles('import type { FakeClock } from "./x.ts"')).toBe(0)
+    expect(countCollaboratorDoubles('const prescription = Prescription.issue(order, context)')).toBe(
+      0,
+    )
   })
 })
 
