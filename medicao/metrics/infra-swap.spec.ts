@@ -17,6 +17,7 @@ import {
   diffNameStatus,
   isEffectiveLine,
   measureInfraSwapSide,
+  assertPointAgreesWithTheClassifier,
   type InfraSwapArchitecturePoint,
 } from './infra-swap.ts'
 
@@ -189,6 +190,31 @@ describe('measuring one side of the infrastructure swap', () => {
     expect(side.mappingLinesIncludingComments).toBe(REPOSITORY_FILE_TOTAL_LINES)
     expect(side.schemaLines).toBe(SCHEMA_FILE_EFFECTIVE_LINES)
     expect(side.compositionRootLayer).toBe('infrastructure')
+  })
+
+  it('refuses a declared infrastructure layer that is not a layer of that architecture', () => {
+    // A QUEBRA CONSTRUÍDA. `infra` em vez de `infrastructure` não é erro de
+    // digitação inofensivo: TODO arquivo cairia em "fora da infraestrutura" e
+    // o número publicado seria alto, plausível e completamente falso.
+    expect(() =>
+      assertPointAgreesWithTheClassifier('clean', { ...POINT, infrastructureLayer: 'infra' }),
+    ).toThrow(/is not a declared layer/)
+  })
+
+  it('refuses a composition root whose declared layer contradicts the classifier', () => {
+    // A SEGUNDA QUEBRA CONSTRUÍDA. `compositionRootLayer` é a EXPLICAÇÃO
+    // publicada ao lado do número; declarada errada, ela contradiz em silêncio
+    // o que o classificador diz do mesmo arquivo.
+    expect(() =>
+      assertPointAgreesWithTheClassifier('clean', { ...POINT, compositionRootLayer: 'entities' }),
+    ).toThrow(/contradict the published number/)
+
+    expect(() =>
+      assertPointAgreesWithTheClassifier('clean', {
+        ...POINT,
+        compositionRootFile: '01-clean/helpers/orphan.ts',
+      }),
+    ).toThrow(/matches no layer glob/)
   })
 
   it('stops the measurement when a changed file matches no layer', () => {

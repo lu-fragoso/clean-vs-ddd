@@ -28,7 +28,7 @@
 // que ninguém precise confiar no filtro.
 import { execFileSync } from 'node:child_process'
 import { diffNumstat, countFilesTouched, resolveRef, sumLines } from './diff.ts'
-import { classify, type Architecture } from './layers.ts'
+import { LAYERS, classify, type Architecture } from './layers.ts'
 
 /** O ponto de medição de um lado, lido de `medicao/pontos.json`. */
 export interface InfraSwapArchitecturePoint {
@@ -264,12 +264,59 @@ export function touchedFilesOf(
     .sort((left, right) => left.path.localeCompare(right.path))
 }
 
+/**
+ * As DUAS declarações de `medicao/pontos.json` que não são derivadas de nada,
+ * conferidas contra o classificador de camadas.
+ *
+ * Sem este guarda, `infrastructureLayer` e `compositionRootLayer` seriam
+ * afirmações do autor publicadas como medição. Um `infrastructureLayer`
+ * escrito errado — `infra` em vez de `infrastructure` — faria TODOS os
+ * arquivos caírem em "fora da infraestrutura" e produziria um número alto,
+ * plausível e completamente falso; um `compositionRootLayer` escrito errado
+ * publicaria a explicação errada ao lado do número certo. Os dois têm falha
+ * construída em `infra-swap.spec.ts`.
+ */
+export function assertPointAgreesWithTheClassifier(
+  architecture: Architecture,
+  point: InfraSwapArchitecturePoint,
+): void {
+  const layers: readonly string[] = LAYERS[architecture]
+  if (!layers.includes(point.infrastructureLayer)) {
+    throw new Error(
+      `infrastructureLayer "${point.infrastructureLayer}" is not a declared layer of ${architecture} ` +
+        `(${layers.join(', ')}). Every file would land outside it and the number would be high and false.`,
+    )
+  }
+
+  const classification = classify(point.compositionRootFile)
+  if (classification === null) {
+    throw new Error(
+      `compositionRootFile "${point.compositionRootFile}" matches no layer glob. ` +
+        'A composition root that is in no layer explains nothing.',
+    )
+  }
+  if (classification.architecture !== architecture) {
+    throw new Error(
+      `compositionRootFile "${point.compositionRootFile}" is under ${classification.architecture}, ` +
+        `not under ${architecture}.`,
+    )
+  }
+  if (classification.layer !== point.compositionRootLayer) {
+    throw new Error(
+      `compositionRootLayer says "${point.compositionRootLayer}" and the layer classifier says ` +
+        `"${classification.layer}" for ${point.compositionRootFile}. The published explanation would ` +
+        'contradict the published number.',
+    )
+  }
+}
+
 export function measureInfraSwapSide(
   repository: string,
   from: string,
   architecture: Architecture,
   point: InfraSwapArchitecturePoint,
 ): InfraSwapSide {
+  assertPointAgreesWithTheClassifier(architecture, point)
   const touched = touchedFilesOf(repository, from, architecture, point)
   const entries = diffNumstat({ repository, from, to: point.to, pathspec: point.pathspec })
   const ignoringWhitespace = diffNumstat({
