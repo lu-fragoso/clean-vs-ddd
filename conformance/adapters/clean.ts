@@ -36,6 +36,7 @@ export interface CleanConformanceFacade {
 }
 
 function toIssueCommand(prescription: ConformancePrescription): IssuePrescriptionCommand {
+  const authorization = prescription.authorization
   return {
     patientId: prescription.patientId,
     prescribedBy: prescription.prescribedBy,
@@ -49,6 +50,10 @@ function toIssueCommand(prescription: ConformancePrescription): IssuePrescriptio
         durationDays: item.dosage.durationDays,
       },
     })),
+    // A chave só aparece quando a tabela a traz: `authorization: undefined`
+    // e ausência de `authorization` são a mesma coisa para o caso de uso, e
+    // repetir a chave vazia faria o comando mentir sobre o que foi pedido.
+    ...(authorization === undefined ? {} : { authorization }),
   }
 }
 

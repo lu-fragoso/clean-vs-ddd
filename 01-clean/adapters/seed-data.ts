@@ -44,6 +44,8 @@ export interface SeedPractitioner {
 export interface SeedPolicy {
   readonly renewalValidityWindowDays: number
   readonly rejectingInteractionSeverity: string
+  /** O limiar de R7, da mudança #1. Em dias, e a comparação é `>`. */
+  readonly secondPrescriberAuthorizationAboveDays: number
 }
 
 export interface SeedData {

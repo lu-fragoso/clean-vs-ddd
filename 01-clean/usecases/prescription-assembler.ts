@@ -1,6 +1,7 @@
 import { Dosage } from '../entities/dosage.ts'
 import { Prescription, PrescriptionItem } from '../entities/prescription.ts'
 import { PrescriptionDate } from '../entities/prescription-date.ts'
+import { SecondPrescriberAuthorization } from '../entities/second-prescriber-authorization.ts'
 import type { IssuePrescriptionCommand } from './commands.ts'
 import { UnknownReferenceError } from './errors.ts'
 import type { IdentifierGenerator } from './ports/identifier-generator.ts'
@@ -67,6 +68,35 @@ export class PrescriptionAssembler {
       prescriber,
       PrescriptionDate.fromIso(command.issuedOn),
       items,
+      await this.authorizationOf(command),
+    )
+  }
+
+  /**
+   * A autorização do comando, já como objeto de valor.
+   *
+   * O `practitionerId` de quem autoriza é RESOLVIDO pela *port*, como o do
+   * prescritor: um segundo prescritor que não existe é referência
+   * desconhecida, e não uma autorização válida. Sem esta busca, autorizar com
+   * um id inventado passaria por R7 — a regra teria um buraco do tamanho de
+   * uma string qualquer.
+   *
+   * O que esta função NÃO faz é decidir se a autorização vale: "quem autoriza
+   * não pode ser quem prescreve" é regra de empresa e mora em
+   * `SecondPrescriberAuthorization`.
+   */
+  private async authorizationOf(
+    command: IssuePrescriptionCommand,
+  ): Promise<SecondPrescriberAuthorization | null> {
+    const input = command.authorization
+    if (input === undefined) return null
+
+    const authorizer = await this.practitioners.findById(input.authorizedBy)
+    if (authorizer === null) throw new UnknownReferenceError('practitioner', input.authorizedBy)
+
+    return new SecondPrescriberAuthorization(
+      authorizer.id,
+      PrescriptionDate.fromIso(input.authorizedOn),
     )
   }
 }

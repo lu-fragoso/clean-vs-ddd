@@ -1,9 +1,10 @@
 import type { DrugInteractionIndex } from './drug-interaction.ts'
 import type { Prescription } from './prescription.ts'
 import { ruleViolation, type RuleViolation } from './rule-violation.ts'
+import type { SecondPrescriberPolicy } from './second-prescriber-policy.ts'
 
 /**
- * As cinco regras de emissão (R1 a R5), compostas.
+ * As seis regras de emissão (R1 a R5 e R7), compostas.
  *
  * Nenhum predicado é reimplementado aqui: cada um deles pertence à entidade que
  * tem o dado, e esta classe apenas os aplica numa ordem declarada. Se a
@@ -20,7 +21,23 @@ import { ruleViolation, type RuleViolation } from './rule-violation.ts'
  * para que o comportamento seja o mesmo em toda execução.
  */
 export class PrescriptionRules {
-  constructor(private readonly interactions: DrugInteractionIndex) {}
+  constructor(
+    private readonly interactions: DrugInteractionIndex,
+    /**
+     * R7 entrou na mudança #1 e entrou COMO COLABORADOR, não como um `if` novo
+     * nesta classe: o limiar dela é política vinda do seed, do mesmo jeito que
+     * o limiar de severidade de R2 é.
+     *
+     * ELE É OBRIGATÓRIO, e a escolha está declarada porque ela move um número
+     * medido. Um parâmetro opcional com padrão `null` deixaria qualquer
+     * chamador perder R7 em silêncio — a classe que compõe as regras tem de
+     * receber todas elas. O preço é que todo ponto de construção passa a
+     * entregar a política, inclusive os dos testes, e o replay da suíte da
+     * `baseline` acusa isso. É quebra DENTRO da camada tocada, que é o balde
+     * esperado e inofensivo do limiar pré-registrado.
+     */
+    private readonly secondPrescriber: SecondPrescriberPolicy,
+  ) {}
 
   firstViolation(prescription: Prescription): RuleViolation | null {
     return (
@@ -28,7 +45,8 @@ export class PrescriptionRules {
       this.controlledLicense(prescription) ??
       this.maxDuration(prescription) ??
       this.dailyDose(prescription) ??
-      this.severeInteraction(prescription)
+      this.severeInteraction(prescription) ??
+      this.secondPrescriberAuthorization(prescription)
     )
   }
 
@@ -79,6 +97,15 @@ export class PrescriptionRules {
       )
     }
     return null
+  }
+
+  /**
+   * R7 — medicamento controlado acima do limiar de duração exige a
+   * autorização de um segundo prescritor. O cálculo é da política; o que esta
+   * classe faz é declarar em que ordem ele entra.
+   */
+  private secondPrescriberAuthorization(prescription: Prescription): RuleViolation | null {
+    return this.secondPrescriber.firstViolation(prescription)
   }
 
   /** R2 — a regra do CONJUNTO: dois itens com interação que recusa. */

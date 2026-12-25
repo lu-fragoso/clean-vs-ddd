@@ -1,4 +1,5 @@
 import { PrescriptionRules } from '../entities/prescription-rules.ts'
+import type { SecondPrescriberPolicy } from '../entities/second-prescriber-policy.ts'
 import type { IssuePrescriptionCommand } from './commands.ts'
 import type { PrescriptionOutcome } from './outcome.ts'
 import type { DrugInteractionRepository } from './ports/drug-interaction-repository.ts'
@@ -22,11 +23,17 @@ export class IssuePrescriptionUseCase {
     private readonly assembler: PrescriptionAssembler,
     private readonly interactions: DrugInteractionRepository,
     private readonly prescriptions: PrescriptionRepository,
+    /**
+     * A política de R7, da mudança #1. Ela entra por construtor, como a de
+     * renovação entra no outro interactor: o limiar é dado do seed, e quem
+     * lê o seed é o anel de fora.
+     */
+    private readonly secondPrescriber: SecondPrescriberPolicy,
   ) {}
 
   async execute(command: IssuePrescriptionCommand): Promise<PrescriptionOutcome> {
     const prescription = await this.assembler.assemble(command)
-    const rules = new PrescriptionRules(await this.interactions.index())
+    const rules = new PrescriptionRules(await this.interactions.index(), this.secondPrescriber)
 
     const violation = rules.firstViolation(prescription)
     if (violation !== null) {

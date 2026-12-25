@@ -7,7 +7,7 @@
  */
 export class UnknownReferenceError extends Error {
   constructor(
-    readonly kind: 'patient' | 'practitioner' | 'medication',
+    readonly kind: 'patient' | 'practitioner' | 'medication' | 'prescription',
     readonly id: string,
   ) {
     super(`unknown ${kind}: ${id}`)

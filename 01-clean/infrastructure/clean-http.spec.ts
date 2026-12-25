@@ -43,6 +43,24 @@ async function post(path: string, body: unknown): Promise<{ status: number; body
   return { status: response.status, body: await response.json() }
 }
 
+async function get(path: string): Promise<{ status: number; body: unknown }> {
+  const response = await fetch(`${baseUrl}${path}`)
+  return { status: response.status, body: await response.json() }
+}
+
+/** Clonazepam por 45 dias: controlado e acima do limiar de 30 dias de R7. */
+const CONTROLLED_ABOVE_THRESHOLD = {
+  patientId: 'pat-bruno',
+  prescribedBy: 'prac-silva',
+  issuedOn: '2026-03-01',
+  items: [
+    {
+      medicationId: 'med-clonazepam-2',
+      dosage: { amount: 2, unit: 'mg', frequencyPerDay: 1, durationDays: 45 },
+    },
+  ],
+}
+
 describe('POST /prescriptions', () => {
   it('answers 201 with the prescription it issued', async () => {
     const response = await post('/prescriptions', {
@@ -98,6 +116,46 @@ describe('POST /prescriptions', () => {
 
     expect(malformed.status).toBe(400)
     expect(unknown.status).toBe(404)
+  })
+})
+
+describe('the second prescriber authorization, end to end', () => {
+  // A mudança #1 atravessando o sistema MONTADO: regra nova, dado novo
+  // persistido e rota nova. Os três testes abaixo são a única prova de que o
+  // wiring por token da política de R7 e do caso de uso de leitura está certo —
+  // o depcruise não tem como ver isso.
+  it('answers 422 for a controlled medication above the threshold with no authorization', async () => {
+    const response = await post('/prescriptions', CONTROLLED_ABOVE_THRESHOLD)
+
+    expect(response.status).toBe(422)
+    expect(response.body).toMatchObject({
+      outcome: 'rejected',
+      code: 'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED',
+    })
+  })
+
+  it('answers 201 once a second prescriber has authorized it, and stores the authorization', async () => {
+    const issued = await post('/prescriptions', {
+      ...CONTROLLED_ABOVE_THRESHOLD,
+      authorization: { authorizedBy: 'prac-souza', authorizedOn: '2026-03-01' },
+    })
+
+    expect(issued.status).toBe(201)
+    const prescriptionId = (issued.body as { prescriptionId: string }).prescriptionId
+
+    // A LEITURA É O PONTO. Sem ela, "a autorização é dado persistido" seria
+    // uma afirmação que nenhum teste consegue derrubar.
+    const read = await get(`/prescriptions/${prescriptionId}/authorization`)
+
+    expect(read.status).toBe(200)
+    expect(read.body).toEqual({
+      prescriptionId,
+      authorization: { authorizedBy: 'prac-souza', authorizedOn: '2026-03-01' },
+    })
+  })
+
+  it('answers 404 for a prescription that was never issued', async () => {
+    expect((await get('/prescriptions/presc-9999/authorization')).status).toBe(404)
   })
 })
 

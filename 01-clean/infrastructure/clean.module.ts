@@ -6,12 +6,15 @@ import { InMemoryPatientRepository } from '../adapters/in-memory/in-memory-patie
 import { InMemoryPractitionerRepository } from '../adapters/in-memory/in-memory-practitioner-repository.ts'
 import { InMemoryPrescriptionRepository } from '../adapters/in-memory/in-memory-prescription-repository.ts'
 import {
+  FIND_PRESCRIPTION_AUTHORIZATION_USE_CASE,
   ISSUE_PRESCRIPTION_USE_CASE,
   RENEW_PRESCRIPTION_USE_CASE,
 } from '../adapters/injection-tokens.ts'
 import type { SeedData } from '../adapters/seed-data.ts'
 import { SequentialIdentifierGenerator } from '../adapters/sequential-identifier-generator.ts'
 import { RenewalPolicy } from '../entities/renewal-policy.ts'
+import { SecondPrescriberPolicy } from '../entities/second-prescriber-policy.ts'
+import { FindPrescriptionAuthorizationUseCase } from '../usecases/find-prescription-authorization.ts'
 import { IssuePrescriptionUseCase } from '../usecases/issue-prescription.ts'
 import type { DrugInteractionRepository } from '../usecases/ports/drug-interaction-repository.ts'
 import type { IdentifierGenerator } from '../usecases/ports/identifier-generator.ts'
@@ -31,6 +34,7 @@ import {
   PRESCRIPTION_ASSEMBLER,
   PRESCRIPTION_REPOSITORY,
   RENEWAL_POLICY,
+  SECOND_PRESCRIBER_POLICY,
   SEED_DATA,
 } from './injection-tokens.ts'
 import { readSeedFile } from './seed-file-reader.ts'
@@ -101,6 +105,15 @@ import { readSeedFile } from './seed-file-reader.ts'
       inject: [SEED_DATA],
     },
     {
+      // O limiar de R7 é dado do seed, do mesmo jeito que a janela de
+      // renovação é. Quem lê o seed é este anel; quem aplica a comparação é a
+      // entidade.
+      provide: SECOND_PRESCRIBER_POLICY,
+      useFactory: (seed: SeedData): SecondPrescriberPolicy =>
+        new SecondPrescriberPolicy(seed.policy.secondPrescriberAuthorizationAboveDays),
+      inject: [SEED_DATA],
+    },
+    {
       provide: PRESCRIPTION_ASSEMBLER,
       useFactory: (
         patients: PatientRepository,
@@ -122,9 +135,21 @@ import { readSeedFile } from './seed-file-reader.ts'
         assembler: PrescriptionAssembler,
         interactions: DrugInteractionRepository,
         prescriptions: PrescriptionRepository,
+        secondPrescriber: SecondPrescriberPolicy,
       ): IssuePrescriptionUseCase =>
-        new IssuePrescriptionUseCase(assembler, interactions, prescriptions),
-      inject: [PRESCRIPTION_ASSEMBLER, DRUG_INTERACTION_REPOSITORY, PRESCRIPTION_REPOSITORY],
+        new IssuePrescriptionUseCase(assembler, interactions, prescriptions, secondPrescriber),
+      inject: [
+        PRESCRIPTION_ASSEMBLER,
+        DRUG_INTERACTION_REPOSITORY,
+        PRESCRIPTION_REPOSITORY,
+        SECOND_PRESCRIBER_POLICY,
+      ],
+    },
+    {
+      provide: FIND_PRESCRIPTION_AUTHORIZATION_USE_CASE,
+      useFactory: (prescriptions: PrescriptionRepository): FindPrescriptionAuthorizationUseCase =>
+        new FindPrescriptionAuthorizationUseCase(prescriptions),
+      inject: [PRESCRIPTION_REPOSITORY],
     },
     {
       provide: RENEW_PRESCRIPTION_USE_CASE,
@@ -133,13 +158,21 @@ import { readSeedFile } from './seed-file-reader.ts'
         interactions: DrugInteractionRepository,
         prescriptions: PrescriptionRepository,
         renewalPolicy: RenewalPolicy,
+        secondPrescriber: SecondPrescriberPolicy,
       ): RenewPrescriptionUseCase =>
-        new RenewPrescriptionUseCase(assembler, interactions, prescriptions, renewalPolicy),
+        new RenewPrescriptionUseCase(
+          assembler,
+          interactions,
+          prescriptions,
+          renewalPolicy,
+          secondPrescriber,
+        ),
       inject: [
         PRESCRIPTION_ASSEMBLER,
         DRUG_INTERACTION_REPOSITORY,
         PRESCRIPTION_REPOSITORY,
         RENEWAL_POLICY,
+        SECOND_PRESCRIBER_POLICY,
       ],
     },
   ],

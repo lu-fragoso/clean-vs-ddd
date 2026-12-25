@@ -1,6 +1,7 @@
 import { PrescriptionRules } from '../entities/prescription-rules.ts'
 import { PrescriptionDate } from '../entities/prescription-date.ts'
 import type { RenewalPolicy } from '../entities/renewal-policy.ts'
+import type { SecondPrescriberPolicy } from '../entities/second-prescriber-policy.ts'
 import type { RenewPrescriptionCommand } from './commands.ts'
 import type { PrescriptionOutcome } from './outcome.ts'
 import type { DrugInteractionRepository } from './ports/drug-interaction-repository.ts'
@@ -27,6 +28,7 @@ export class RenewPrescriptionUseCase {
     private readonly interactions: DrugInteractionRepository,
     private readonly prescriptions: PrescriptionRepository,
     private readonly renewalPolicy: RenewalPolicy,
+    private readonly secondPrescriber: SecondPrescriberPolicy,
   ) {}
 
   async execute(command: RenewPrescriptionCommand): Promise<PrescriptionOutcome> {
@@ -42,7 +44,7 @@ export class RenewPrescriptionUseCase {
       }
     }
 
-    const rules = new PrescriptionRules(await this.interactions.index())
+    const rules = new PrescriptionRules(await this.interactions.index(), this.secondPrescriber)
     const violation = rules.firstViolation(prescription)
     if (violation !== null) {
       return { outcome: 'rejected', code: violation.code, detail: violation.detail }
