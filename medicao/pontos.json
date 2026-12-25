@@ -25,7 +25,13 @@
     "ESTADO NA TASK 4: entrou o bloco `change.open`, com as tags de ponta da",
     "mudança #1 e, mais importante, com os PATHSPECS por arquitetura. Ver",
     "`pathspecNote` dentro do bloco: eles são o que impede o lado implementado",
-    "por último de aparecer com o custo dos dois somado."
+    "por último de aparecer com o custo dos dois somado.",
+    "",
+    "ESTADO NA TASK 6: entraram `change.sealed` — a mudança SORTEADA, que é a",
+    "que carrega a conclusão do repositório — e `sealedCandidates`, o insumo",
+    "de `seamsUsedOnlyByTheDrawnChange`. A ORDEM DE IMPLEMENTAÇÃO INVERTE aqui:",
+    "DDD primeiro, Clean depois. A alternância é contramedida de viés e está",
+    "gravada no artefato."
   ],
 
   "isolation": {
@@ -119,9 +125,199 @@
         "`classifyReplayFailuresForArchitecture` em",
         "`medicao/metrics/replay.ts`."
       ]
+    },
+    "sealed": {
+      "whatThisIs": [
+        "A mudança #2, a LACRADA E SORTEADA. O texto é",
+        "`docs/mudancas-lacradas/b.md`, e ele foi escrito — junto com os outros",
+        "dois do pool — antes de existir uma linha de implementação. Qual dos",
+        "três seria implementado foi decidido pela rodada 35125358 da rede",
+        "drand, pinada em `docs/mudancas-lacradas.lock` quando a rodada",
+        "corrente era a 35119358 e portanto quando o valor dela ainda não",
+        "existia.",
+        "",
+        "ELA É A MUDANÇA QUE CARREGA A CONCLUSÃO. `change.open` calibra o",
+        "instrumento e está contaminada por desenho; esta não está, e é contra",
+        "o limiar aplicado a ELA que o ADR escreve o veredito.",
+        "",
+        "R8, R9 e R10: item fora do formulário do plano do paciente sem",
+        "justificativa de não-substituição, justificativa num item que o",
+        "formulário cobre, e justificativa com menos de 20 caracteres úteis."
+      ],
+
+      "contaminated": false,
+      "from": "baseline",
+      "implementationOrder": ["ddd", "clean"],
+      "implementationOrderNote": [
+        "DDD PRIMEIRO, CLEAN DEPOIS — o inverso da mudança #1. A alternância é",
+        "a contramedida declarada contra a fluência desigual do autor: a",
+        "vantagem de ser o segundo, já tendo pensado o problema uma vez, não",
+        "pode cair sempre do mesmo lado. Com ela vem a outra assimetria, e as",
+        "duas andam juntas: a tabela de conformidade só pode crescer com o",
+        "SEGUNDO lado, porque um caso novo exige que as duas arquiteturas o",
+        "satisfaçam. O primeiro lado é escrito contra o requisito; o segundo,",
+        "contra o requisito mais a tabela."
+      ],
+
+      "architectures": {
+        "clean": {
+          "to": "measure/change-2/clean",
+          "pathspec": ["01-clean", "conformance/adapters/clean.ts"]
+        },
+        "ddd": {
+          "to": "measure/change-2/ddd",
+          "pathspec": ["02-ddd", "conformance/adapters/ddd.ts"]
+        }
+      },
+
+      "pathspecNote": [
+        "Mesma razão da mudança #1: as duas tags de ponta são SEQUENCIAIS —",
+        "aqui `measure/change-2/clean` é descendente de `measure/change-2/ddd`",
+        "— e um diff sem restrição atribuiria ao segundo lado o custo dos dois",
+        "somado. O custo declarado é o mesmo: arquivo compartilhado não entra",
+        "em lado nenhum e vai medido à parte, no bloco `shared`."
+      ],
+
+      "sharedPathspec": [
+        ".",
+        ":(exclude)01-clean",
+        ":(exclude)02-ddd",
+        ":(exclude)conformance/adapters/clean.ts",
+        ":(exclude)conformance/adapters/ddd.ts"
+      ],
+
+      "replayAgainst": "measure/change-2/clean",
+      "replayAgainstNote": [
+        "UM REPLAY SÓ, CONTRA A PONTA FINAL. Na tag do lado DDD a tabela de",
+        "conformidade ainda está com os 13 casos do baseline e o lado Clean",
+        "ainda não absorveu nada: reaplicar a suíte antiga ali mediria uma",
+        "árvore pela metade. Contra a ponta final as duas arquiteturas estão",
+        "verdes nos 21 casos daquela branch, e as falhas são classificadas POR",
+        "ARQUITETURA.",
+        "",
+        "A PONTA FINAL AQUI É A DO CLEAN, e na mudança #1 era a do DDD. É a",
+        "ordem invertida aparecendo também no replay."
+      ]
     }
   },
 
+  "sealedCandidates": {
+    "whatThisIs": [
+      "O INSUMO DE `seamsUsedOnlyByTheDrawnChange`, o backstop anti-acomodação.",
+      "",
+      "A ameaça que o lacre NÃO remove: o autor conhece as três candidatas",
+      "desde a Task 1, e poderia ter deixado as duas arquiteturas prontas para",
+      "receber qualquer uma delas. O indício contado é a costura do baseline",
+      "que uma candidata usa e que MAIS NADA no baseline nomeia — um ponto de",
+      "extensão que o repositório carregava sem consumidor.",
+      "",
+      "AS TRÊS ENTRAM, inclusive as duas não sorteadas, porque sem elas o",
+      "número da sorteada não teria linha de base. E a diferença entre elas vai",
+      "publicada em `derivedFrom`: a lista da SORTEADA é derivada do diff, por",
+      "comparação do corpo de cada interface do baseline com o corpo dela na",
+      "ponta da mudança; a das outras duas é DECLARADA pelo autor a partir do",
+      "texto revelado, porque elas não têm diff. São medidas de qualidades",
+      "diferentes e o artefato diz qual é qual."
+    ],
+
+    "criterion": [
+      "UMA COSTURA É USADA POR UMA CANDIDATA quando o CORPO da interface — o",
+      "`export interface X { ... }` sem comentários — precisa mudar para que a",
+      "candidata exista. Acrescentar um campo, mudar uma assinatura, remover um",
+      "membro: tudo isso é mexer no ponto de extensão. Reescrever o comentário",
+      "dela não é, e por isso o comparador descarta comentário.",
+      "",
+      "`newSeamsRequired` é o contrapeso, e vale mais que o número principal: as",
+      "costuras que a candidata precisa CRIAR porque o baseline não as tem. O",
+      "medidor confere contra a árvore da tag `baseline` que cada uma de fato",
+      "NÃO existe lá — uma candidata que precisa abrir porta nova é uma",
+      "candidata que não encontrou porta pronta."
+    ],
+
+    "declarationNote": [
+      "AS LISTAS DAS DUAS NÃO SORTEADAS SÃO LEITURA DO AUTOR sobre o texto",
+      "revelado, e são dado versionado aqui em vez de string enterrada num",
+      "script exatamente por isso: quem discordar discorda de uma lista, com os",
+      "dois textos ao lado para conferir. Elas saem da seção 'Camadas",
+      "atravessadas' de cada candidata, bullet por bullet."
+    ],
+
+    "items": [
+      {
+        "id": "a",
+        "file": "docs/mudancas-lacradas/a.md",
+        "drawn": false,
+        "derivedFrom": "declaration",
+        "summary": "esquema de desmame (taper) no item da prescrição",
+        "architectures": {
+          "clean": {
+            "baselineSeamsUsed": ["PrescriptionItemInput"],
+            "newSeamsRequired": []
+          },
+          "ddd": {
+            "baselineSeamsUsed": ["PrescriptionItemCommand", "PrescriptionLine"],
+            "newSeamsRequired": []
+          }
+        },
+        "declarationReason": [
+          "O item ganha uma lista de fases no lugar da posologia única: o",
+          "comando de entrada muda nos dois lados, e no DDD a linha do agregado",
+          "também. O repositório NÃO muda de assinatura — o bullet de",
+          "infraestrutura do texto fala de 'gravar e reconstituir', que é",
+          "implementação e não interface. Nenhuma porta nova: a candidata se",
+          "resolve inteira com o que o sistema já sabe."
+        ]
+      },
+      {
+        "id": "b",
+        "file": "docs/mudancas-lacradas/b.md",
+        "drawn": true,
+        "derivedFrom": "diff",
+        "summary": "cobertura de formulário do plano de saúde e justificativa de não-substituição",
+        "architectures": {
+          "clean": {
+            "newSeamsRequired": ["HealthPlanFormularyRepository"]
+          },
+          "ddd": {
+            "newSeamsRequired": ["HealthPlanFormularyRepository"]
+          }
+        },
+        "declarationReason": [
+          "`baselineSeamsUsed` NÃO É DECLARADO para esta: ela é a sorteada, tem",
+          "diff, e a lista sai dele. O que fica declarado é a porta nova, e o",
+          "medidor confere que ela realmente não existia no baseline.",
+          "",
+          "É a única das três que acrescenta uma DEPENDÊNCIA DE SAÍDA: o",
+          "formulário é fato de um terceiro que o agregado não tem como carregar",
+          "consigo, e alguém tem de ir buscá-lo."
+        ]
+      },
+      {
+        "id": "c",
+        "file": "docs/mudancas-lacradas/c.md",
+        "drawn": false,
+        "derivedFrom": "declaration",
+        "summary": "retificação de prescrição emitida, com histórico imutável",
+        "architectures": {
+          "clean": {
+            "baselineSeamsUsed": ["PrescriptionRepository"],
+            "newSeamsRequired": ["AmendPrescriptionCommand"]
+          },
+          "ddd": {
+            "baselineSeamsUsed": ["PrescriptionRepository", "PrescriptionResource"],
+            "newSeamsRequired": ["AmendPrescriptionCommand"]
+          }
+        },
+        "declarationReason": [
+          "O texto diz, com estas palavras, que 'o repositório ganha um método",
+          "de atualização' — isso é o corpo da interface mudando, e não só a",
+          "implementação. A leitura passa a devolver `amendments`, o que move o",
+          "recurso da borda no lado DDD. E a operação nova precisa de um comando",
+          "novo, que é a costura que ela cria."
+        ]
+      }
+    ]
+  },
   "infraSwap": {
     "whatThisIs": [
       "A TROCA DE INFRAESTRUTURA: as duas arquiteturas ganham uma segunda",

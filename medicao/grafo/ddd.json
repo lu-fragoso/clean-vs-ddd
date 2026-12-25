@@ -25,13 +25,16 @@
         "02-ddd/application/unknown-reference.ts",
         "02-ddd/domain/errors/invariant-violation.ts",
         "02-ddd/domain/model/dosage.ts",
+        "02-ddd/domain/model/health-plan-formulary.ts",
         "02-ddd/domain/model/identifiers.ts",
         "02-ddd/domain/model/prescribing-context.ts",
         "02-ddd/domain/model/prescription-date.ts",
         "02-ddd/domain/model/prescription.ts",
         "02-ddd/domain/model/second-prescriber-authorization.ts",
         "02-ddd/domain/model/second-prescriber-policy.ts",
+        "02-ddd/domain/model/substitution-refusal-reason.ts",
         "02-ddd/domain/repositories/drug-interaction-repository.ts",
+        "02-ddd/domain/repositories/health-plan-formulary-repository.ts",
         "02-ddd/domain/repositories/medication-repository.ts",
         "02-ddd/domain/repositories/patient-repository.ts",
         "02-ddd/domain/repositories/practitioner-repository.ts",
@@ -87,6 +90,13 @@
       ]
     },
     {
+      "source": "02-ddd/domain/model/health-plan-formulary.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/model/identifiers.ts"
+      ]
+    },
+    {
       "source": "02-ddd/domain/model/identifiers.ts",
       "dependencies": [
         "02-ddd/domain/errors/invariant-violation.ts"
@@ -124,6 +134,7 @@
       "source": "02-ddd/domain/model/prescribing-context.ts",
       "dependencies": [
         "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/model/health-plan-formulary.ts",
         "02-ddd/domain/model/identifiers.ts",
         "02-ddd/domain/model/medication.ts",
         "02-ddd/domain/model/patient.ts",
@@ -144,7 +155,8 @@
         "02-ddd/domain/errors/prescription-rejected.ts",
         "02-ddd/domain/model/dosage.ts",
         "02-ddd/domain/model/identifiers.ts",
-        "02-ddd/domain/model/prescribed-medication.ts"
+        "02-ddd/domain/model/prescribed-medication.ts",
+        "02-ddd/domain/model/substitution-refusal-reason.ts"
       ]
     },
     {
@@ -158,7 +170,8 @@
         "02-ddd/domain/model/prescription-date.ts",
         "02-ddd/domain/model/prescription-item.ts",
         "02-ddd/domain/model/renewal-policy.ts",
-        "02-ddd/domain/model/second-prescriber-authorization.ts"
+        "02-ddd/domain/model/second-prescriber-authorization.ts",
+        "02-ddd/domain/model/substitution-refusal-reason.ts"
       ]
     },
     {
@@ -184,9 +197,22 @@
       ]
     },
     {
+      "source": "02-ddd/domain/model/substitution-refusal-reason.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/prescription-rejected.ts"
+      ]
+    },
+    {
       "source": "02-ddd/domain/repositories/drug-interaction-repository.ts",
       "dependencies": [
         "02-ddd/domain/model/drug-interaction.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/repositories/health-plan-formulary-repository.ts",
+      "dependencies": [
+        "02-ddd/domain/model/health-plan-formulary.ts",
+        "02-ddd/domain/model/identifiers.ts"
       ]
     },
     {
@@ -261,6 +287,7 @@
         "02-ddd/domain/model/prescription-item.ts",
         "02-ddd/domain/model/prescription.ts",
         "02-ddd/domain/model/second-prescriber-authorization.ts",
+        "02-ddd/domain/model/substitution-refusal-reason.ts",
         "02-ddd/domain/repositories/prescription-repository.ts",
         "node_modules/pg"
       ]
@@ -280,6 +307,7 @@
       "dependencies": [
         "02-ddd/domain/model/crm.ts",
         "02-ddd/domain/model/drug-interaction.ts",
+        "02-ddd/domain/model/health-plan-formulary.ts",
         "02-ddd/domain/model/identifiers.ts",
         "02-ddd/domain/model/medication.ts",
         "02-ddd/domain/model/patient.ts",
@@ -294,11 +322,13 @@
       "source": "02-ddd/infrastructure/seeded-repositories.ts",
       "dependencies": [
         "02-ddd/domain/model/drug-interaction.ts",
+        "02-ddd/domain/model/health-plan-formulary.ts",
         "02-ddd/domain/model/identifiers.ts",
         "02-ddd/domain/model/medication.ts",
         "02-ddd/domain/model/patient.ts",
         "02-ddd/domain/model/practitioner.ts",
         "02-ddd/domain/repositories/drug-interaction-repository.ts",
+        "02-ddd/domain/repositories/health-plan-formulary-repository.ts",
         "02-ddd/domain/repositories/medication-repository.ts",
         "02-ddd/domain/repositories/patient-repository.ts",
         "02-ddd/domain/repositories/practitioner-repository.ts",
@@ -338,6 +368,7 @@
         "02-ddd/domain/model/renewal-policy.ts",
         "02-ddd/domain/model/second-prescriber-policy.ts",
         "02-ddd/domain/repositories/drug-interaction-repository.ts",
+        "02-ddd/domain/repositories/health-plan-formulary-repository.ts",
         "02-ddd/domain/repositories/medication-repository.ts",
         "02-ddd/domain/repositories/patient-repository.ts",
         "02-ddd/domain/repositories/practitioner-repository.ts",

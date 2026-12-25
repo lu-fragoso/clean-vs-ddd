@@ -48,17 +48,20 @@ const anchors = proseFiles.flatMap((file) => extractAnchors(file.file, file.mark
  * no mesmo commit. O que ele não pode é virar `> 0`.
  *
  * Subiu de 71 para 108 na Task 5, quando a seção da troca de infraestrutura
- * entrou no `medicao/README.md` com os números dela ancorados.
+ * entrou no `medicao/README.md` com os números dela ancorados, e de 108 para
+ * 259 na Task 6, quando entraram o ADR inteiro, a mudança sorteada, o sorteio
+ * e o backstop anti-acomodação.
  */
-const MINIMUM_ANCHORS = 108
+const MINIMUM_ANCHORS = 259
 
 /**
  * Quantos dos três arquivos de prosa existem hoje. `docs/adr-001-clean-ou-ddd.md`
- * entra na Task 6; até lá são dois. O pino é literal pelo mesmo motivo que o
- * de cima: "ignorado porque não existe" e "ignorado porque sumiu" têm de ser
- * distinguíveis.
+ * entrou na Task 6, e com ele são três. O pino é literal pelo mesmo motivo que
+ * o de cima: "ignorado porque não existe" e "ignorado porque sumiu" têm de ser
+ * distinguíveis, e um ADR apagado por engano tem de ficar vermelho em vez de
+ * ser varrido em silêncio.
  */
-const PROSE_FILES_PRESENT = 2
+const PROSE_FILES_PRESENT = 3
 
 describe('the prose guard scans what it says it scans', () => {
   it('knows the three files, and reads the ones that exist', () => {
@@ -67,7 +70,11 @@ describe('the prose guard scans what it says it scans', () => {
       'medicao/README.md',
       'docs/adr-001-clean-ou-ddd.md',
     ])
-    expect(proseFiles.map((file) => file.file)).toEqual(['README.md', 'medicao/README.md'])
+    expect(proseFiles.map((file) => file.file)).toEqual([
+      'README.md',
+      'medicao/README.md',
+      'docs/adr-001-clean-ou-ddd.md',
+    ])
     expect(proseFiles).toHaveLength(PROSE_FILES_PRESENT)
   })
 

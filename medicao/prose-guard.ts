@@ -137,11 +137,11 @@ export function findMismatches(
  * tem de entrar aqui de propósito, e uma glob que deixasse de casar por causa
  * de um rename passaria verde varrendo nada.
  *
- * `docs/adr-001-clean-ou-ddd.md` entra na Task 6, quando ele passar a existir.
- * Enquanto não existe, `readProseFiles` o ignora — e
- * `prose-guard.spec.ts` tem um pino literal do número de arquivos
- * efetivamente lidos, para que "ignorado porque não existe" não vire
- * "ignorado porque sumiu".
+ * `docs/adr-001-clean-ou-ddd.md` entrou na Task 6 e é hoje o arquivo com mais
+ * números ancorados dos três. `readProseFiles` ignora um arquivo que não
+ * exista, e por isso `prose-guard.spec.ts` tem um pino literal do número de
+ * arquivos efetivamente lidos: "ignorado porque não existe" e "ignorado porque
+ * sumiu" têm de ser distinguíveis.
  */
 export const PROSE_FILES = [
   'README.md',

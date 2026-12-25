@@ -26,6 +26,8 @@ import { PrescribingContext } from '../../domain/model/prescribing-context.ts'
 import { Prescription } from '../../domain/model/prescription.ts'
 import { HealthPlanFormulary } from '../../domain/model/health-plan-formulary.ts'
 import { PrescriptionDate } from '../../domain/model/prescription-date.ts'
+import { PrescriptionItem } from '../../domain/model/prescription-item.ts'
+import { SubstitutionRefusalReason } from '../../domain/model/substitution-refusal-reason.ts'
 import { SecondPrescriberAuthorization } from '../../domain/model/second-prescriber-authorization.ts'
 import { PrescriptionRejected } from '../../domain/errors/prescription-rejected.ts'
 import { SevereInteractionPolicy } from '../../domain/services/severe-interaction-policy.ts'
@@ -43,9 +45,10 @@ import {
  *
  * Quando ele mudar de verdade, alguém atualiza esta linha de propósito — em
  * vez de afrouxá-la para `> 0`, que é a mudança que transforma o guarda em
- * decoração.
+ * decoração. Subiu de 6 para 7 quando a justificativa de não-substituição —
+ * o dado persistido da mudança #2 — ganhou o teste de ida e volta dela.
  */
-const POSTGRES_INTEGRATION_TESTS = 6
+const POSTGRES_INTEGRATION_TESTS = 7
 
 const SKIP_REASON =
   'REPOSITORY is not "postgres", so no database is available. ' +
@@ -180,6 +183,58 @@ if (repositoryKind() !== 'postgres') {
       expect(item?.isControlled).toBe(false)
       expect(item?.dosage.dailyDose).toBe(1700)
       expect(found?.containsControlledMedication()).toBe(false)
+      executed += 1
+    })
+
+    it('reconstitutes the substitution refusal reason without re-running R10', async () => {
+      // O SEGUNDO DADO PERSISTIDO QUE O MERGE EXIGIU, e a diferença de método
+      // em relação ao outro lado: a reconstituição usa
+      // `SubstitutionRefusalReason.reconstitute`, que NÃO reavalia o mínimo de
+      // R10. O mínimo vive no código e não na linha gravada; revalidá-lo na
+      // leitura faria uma receita aceita em março deixar de poder ser LIDA em
+      // abril se o mínimo subisse. R3 e R5 continuam sendo reavaliadas, porque
+      // os limites delas estão gravados na própria linha.
+      const patient = seed.patients.get('pat-ana')
+      const prescriber = seed.practitioners.get('prac-silva')
+      const ibuprofen = seed.medications.get('med-ibuprofen-400')
+      if (patient === undefined || prescriber === undefined || ibuprofen === undefined) {
+        throw new Error('the seed no longer has the rows this spec is written against')
+      }
+
+      await repository.save(
+        Prescription.reconstitute({
+          id: PrescriptionId.of('presc-0001'),
+          patientId: patient.id,
+          prescribedBy: prescriber.id,
+          issuedOn: PrescriptionDate.parse('2026-03-01'),
+          items: [
+            PrescriptionItem.of(
+              ibuprofen.asPrescribed(),
+              Dosage.of({ amount: 400, unit: 'mg', frequencyPerDay: 2, durationDays: 7 }),
+              // Com espaço nas pontas de propósito: o objeto de valor apara, e
+              // o que vai ao banco é o texto aparado.
+              SubstitutionRefusalReason.of('  patient reacted badly to generic version  '),
+            ),
+            PrescriptionItem.of(
+              ibuprofen.asPrescribed(),
+              Dosage.of({ amount: 400, unit: 'mg', frequencyPerDay: 1, durationDays: 3 }),
+              null,
+            ),
+          ],
+          renewedFrom: null,
+          authorization: null,
+        }),
+      )
+
+      const found = await repository.findById(PrescriptionId.of('presc-0001'))
+      expect(found?.items[0]?.substitutionRefusalReason?.text).toBe(
+        'patient reacted badly to generic version',
+      )
+      // E o `null` volta `null`, que é a metade que um `?? ''` apagaria: sem
+      // ela, um item sem justificativa voltaria com uma vazia e R8 passaria a
+      // aceitar o que recusava.
+      expect(found?.items[1]?.substitutionRefusalReason).toBeNull()
+      expect(found?.items[1]?.hasSubstitutionRefusalReason).toBe(false)
       executed += 1
     })
 

@@ -41,6 +41,14 @@
       ]
     },
     {
+      "source": "01-clean/adapters/in-memory/in-memory-health-plan-formulary-repository.ts",
+      "dependencies": [
+        "01-clean/adapters/seed-data.ts",
+        "01-clean/entities/health-plan.ts",
+        "01-clean/usecases/ports/health-plan-formulary-repository.ts"
+      ]
+    },
+    {
       "source": "01-clean/adapters/in-memory/in-memory-medication-repository.ts",
       "dependencies": [
         "01-clean/adapters/seed-data.ts",
@@ -106,6 +114,12 @@
       ]
     },
     {
+      "source": "01-clean/entities/health-plan.ts",
+      "dependencies": [
+        "01-clean/entities/active-ingredient.ts"
+      ]
+    },
+    {
       "source": "01-clean/entities/medication.ts",
       "dependencies": [
         "01-clean/entities/active-ingredient.ts",
@@ -115,7 +129,8 @@
     {
       "source": "01-clean/entities/patient.ts",
       "dependencies": [
-        "01-clean/entities/active-ingredient.ts"
+        "01-clean/entities/active-ingredient.ts",
+        "01-clean/entities/health-plan.ts"
       ]
     },
     {
@@ -132,9 +147,11 @@
       "source": "01-clean/entities/prescription-rules.ts",
       "dependencies": [
         "01-clean/entities/drug-interaction.ts",
+        "01-clean/entities/health-plan.ts",
         "01-clean/entities/prescription.ts",
         "01-clean/entities/rule-violation.ts",
-        "01-clean/entities/second-prescriber-policy.ts"
+        "01-clean/entities/second-prescriber-policy.ts",
+        "01-clean/entities/substitution-refusal-reason.ts"
       ]
     },
     {
@@ -146,7 +163,8 @@
         "01-clean/entities/patient.ts",
         "01-clean/entities/practitioner.ts",
         "01-clean/entities/prescription-date.ts",
-        "01-clean/entities/second-prescriber-authorization.ts"
+        "01-clean/entities/second-prescriber-authorization.ts",
+        "01-clean/entities/substitution-refusal-reason.ts"
       ]
     },
     {
@@ -176,10 +194,15 @@
       ]
     },
     {
+      "source": "01-clean/entities/substitution-refusal-reason.ts",
+      "dependencies": []
+    },
+    {
       "source": "01-clean/infrastructure/clean.module.ts",
       "dependencies": [
         "01-clean/adapters/http/prescription-controller.ts",
         "01-clean/adapters/in-memory/in-memory-drug-interaction-repository.ts",
+        "01-clean/adapters/in-memory/in-memory-health-plan-formulary-repository.ts",
         "01-clean/adapters/in-memory/in-memory-medication-repository.ts",
         "01-clean/adapters/in-memory/in-memory-patient-repository.ts",
         "01-clean/adapters/in-memory/in-memory-practitioner-repository.ts",
@@ -194,6 +217,7 @@
         "01-clean/usecases/find-prescription-authorization.ts",
         "01-clean/usecases/issue-prescription.ts",
         "01-clean/usecases/ports/drug-interaction-repository.ts",
+        "01-clean/usecases/ports/health-plan-formulary-repository.ts",
         "01-clean/usecases/ports/identifier-generator.ts",
         "01-clean/usecases/ports/medication-repository.ts",
         "01-clean/usecases/ports/patient-repository.ts",
@@ -244,6 +268,7 @@
         "01-clean/entities/prescription-date.ts",
         "01-clean/entities/prescription.ts",
         "01-clean/entities/second-prescriber-authorization.ts",
+        "01-clean/entities/substitution-refusal-reason.ts",
         "01-clean/usecases/ports/medication-repository.ts",
         "01-clean/usecases/ports/patient-repository.ts",
         "01-clean/usecases/ports/practitioner-repository.ts",
@@ -308,11 +333,13 @@
     {
       "source": "01-clean/usecases/issue-prescription.ts",
       "dependencies": [
+        "01-clean/entities/health-plan.ts",
         "01-clean/entities/prescription-rules.ts",
         "01-clean/entities/second-prescriber-policy.ts",
         "01-clean/usecases/commands.ts",
         "01-clean/usecases/outcome.ts",
         "01-clean/usecases/ports/drug-interaction-repository.ts",
+        "01-clean/usecases/ports/health-plan-formulary-repository.ts",
         "01-clean/usecases/ports/prescription-repository.ts",
         "01-clean/usecases/prescription-assembler.ts"
       ]
@@ -328,6 +355,12 @@
       "source": "01-clean/usecases/ports/drug-interaction-repository.ts",
       "dependencies": [
         "01-clean/entities/drug-interaction.ts"
+      ]
+    },
+    {
+      "source": "01-clean/usecases/ports/health-plan-formulary-repository.ts",
+      "dependencies": [
+        "01-clean/entities/health-plan.ts"
       ]
     },
     {
@@ -367,6 +400,7 @@
         "01-clean/entities/prescription-date.ts",
         "01-clean/entities/prescription.ts",
         "01-clean/entities/second-prescriber-authorization.ts",
+        "01-clean/entities/substitution-refusal-reason.ts",
         "01-clean/usecases/commands.ts",
         "01-clean/usecases/errors.ts",
         "01-clean/usecases/ports/identifier-generator.ts",
@@ -378,6 +412,7 @@
     {
       "source": "01-clean/usecases/renew-prescription.ts",
       "dependencies": [
+        "01-clean/entities/health-plan.ts",
         "01-clean/entities/prescription-date.ts",
         "01-clean/entities/prescription-rules.ts",
         "01-clean/entities/renewal-policy.ts",
@@ -385,6 +420,7 @@
         "01-clean/usecases/commands.ts",
         "01-clean/usecases/outcome.ts",
         "01-clean/usecases/ports/drug-interaction-repository.ts",
+        "01-clean/usecases/ports/health-plan-formulary-repository.ts",
         "01-clean/usecases/ports/prescription-repository.ts",
         "01-clean/usecases/prescription-assembler.ts"
       ]

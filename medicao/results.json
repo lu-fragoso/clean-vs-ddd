@@ -49,15 +49,15 @@
     "clean",
     "ddd"
   ],
-  "conformanceCases": 18,
+  "conformanceCases": 26,
   "isolation": {
     "clean": {
       "specFile": "01-clean/entities/severe-drug-interaction.spec.ts",
       "rule": "R2",
       "expectedCode": "DRUG_INTERACTION",
       "layer": "clean/entities",
-      "arrangeStatements": 11,
-      "importClosureModules": 14,
+      "arrangeStatements": 12,
+      "importClosureModules": 16,
       "frameworkModulesInClosure": 0,
       "collaboratorDoublesRequired": 0
     },
@@ -66,8 +66,8 @@
       "rule": "R2",
       "expectedCode": "DRUG_INTERACTION",
       "layer": "ddd/domain",
-      "arrangeStatements": 10,
-      "importClosureModules": 19,
+      "arrangeStatements": 12,
+      "importClosureModules": 21,
       "frameworkModulesInClosure": 0,
       "collaboratorDoublesRequired": 0
     }
@@ -94,30 +94,109 @@
   },
   "baselineSeams": {
     "clean": {
-      "total": 26,
+      "total": 29,
       "byLayer": {
-        "adapters": 9,
+        "adapters": 11,
         "entities": 1,
         "infrastructure": 2,
-        "usecases": 14
+        "usecases": 15
       },
-      "filesScanned": 49
+      "filesScanned": 53
     },
     "ddd": {
-      "total": 28,
+      "total": 29,
       "byLayer": {
         "application": 8,
-        "domain": 17,
+        "domain": 18,
         "infrastructure": 1,
         "service": 2
       },
-      "filesScanned": 42
+      "filesScanned": 45
     }
+  },
+  "draw": {
+    "whatThisIs": [
+      "O SORTEIO DA MUDANÇA #2, o mecanismo inteiro em números conferíveis.",
+      "",
+      "A rodada foi pinada em `docs/mudancas-lacradas.lock`, que é o primeiro",
+      "commit deste repositório depois do README — antes de existir uma linha de",
+      "implementação. Quando o lacre foi escrito, a rodada corrente da rede era a",
+      "35119358; a pinada foi a 35125358, 6000 rodadas à frente, e",
+      "portanto um valor que ainda não existia e que o autor não tinha como",
+      "escolher.",
+      "",
+      "COMO UM TERCEIRO CONFERE, hoje ou em cinco anos:",
+      "  curl <api>/public/<round> e compare `randomness` com o que está aqui;",
+      "  index = Number(BigInt(\"0x\" + randomness) % 3n);",
+      "  o id sorteado é `candidates.items[index].id` do lacre.",
+      "A verificação da ASSINATURA contra a chave pública da rede é",
+      "`medicao/verificar-assinatura.mjs`, script separado e opcional — ele",
+      "depende de rede e por isso NÃO entra no CI."
+    ],
+    "method": "drand",
+    "methodNote": "A rede respondeu; o fallback manual do lacre não foi usado. Escolher manualmente e descrever como sorteio não era uma opção.",
+    "network": "quicknet",
+    "chainHash": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+    "round": 35125358,
+    "roundTimeUtc": "2026-12-25T06:17:18.000Z",
+    "observedRoundAtSealing": 35119358,
+    "roundsAhead": 6000,
+    "randomness": "10749855a5597ff74c5c6bcc37f04aae29c1850104af0a8ecac2526ee3274a90",
+    "signature": "90d96250f273187ca184d7e4cd4db1f37d7256f3500b661309ba8415fc48889f542ec0522436ae50038c4428d0ee8bc8",
+    "sha256OfSignature": "10749855a5597ff74c5c6bcc37f04aae29c1850104af0a8ecac2526ee3274a90",
+    "sha256OfSignatureNote": [
+      "A `randomness` de uma rodada do drand É o sha256 da assinatura dela. Os",
+      "dois valores saem lado a lado em vez de um booleano \"confere\": um",
+      "booleano que o medidor garante ser `true` nunca poderia ser `false`.",
+      "",
+      "O que esta igualdade prova: o número que decidiu o sorteio está amarrado",
+      "à assinatura publicada. O que ela NÃO prova: que a assinatura é da rede —",
+      "isso exige a chave pública e está em `medicao/verificar-assinatura.mjs`."
+    ],
+    "index": 1,
+    "drawnId": "b",
+    "drawnFile": "docs/mudancas-lacradas/b.md",
+    "candidateIds": [
+      "a",
+      "b",
+      "c"
+    ],
+    "revealed": [
+      {
+        "id": "a",
+        "file": "docs/mudancas-lacradas/a.md",
+        "sha256Recomputed": "a3165c5ed9b83b161ec76ae4bf126129abd2ffedf657aa2edfab755a39633b7d",
+        "sha256InLock": "a3165c5ed9b83b161ec76ae4bf126129abd2ffedf657aa2edfab755a39633b7d"
+      },
+      {
+        "id": "b",
+        "file": "docs/mudancas-lacradas/b.md",
+        "sha256Recomputed": "ab8ff66f916214023c46dd1a78be690e37e9e8aeb2662f265cdb0b0424a3b5a5",
+        "sha256InLock": "ab8ff66f916214023c46dd1a78be690e37e9e8aeb2662f265cdb0b0424a3b5a5"
+      },
+      {
+        "id": "c",
+        "file": "docs/mudancas-lacradas/c.md",
+        "sha256Recomputed": "0a818075ee8fde3c42914971a789bf59fee223612e59d4b86f935c0f0f87e0ad",
+        "sha256InLock": "0a818075ee8fde3c42914971a789bf59fee223612e59d4b86f935c0f0f87e0ad"
+      }
+    ],
+    "revealedNote": [
+      "OS TRÊS TEXTOS ESTÃO NO REPOSITÓRIO, inclusive os dois não sorteados.",
+      "Esconder os perdedores tiraria do leitor a única forma de julgar se o",
+      "pool era honesto — se as três atravessavam mesmo três camadas, se cada",
+      "uma acrescentava dado persistido, e se elas estressavam partes",
+      "diferentes do modelo."
+    ]
   },
   "change": {
     "open": {
-      "rule": "R7",
-      "code": "SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED",
+      "rules": [
+        "R7"
+      ],
+      "codes": [
+        "SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED"
+      ],
       "source": "docs/mudanca-planejada.md",
       "contaminated": true,
       "contaminationReason": [
@@ -137,6 +216,8 @@
         "ref": "baseline",
         "commit": "f82e489d24761e4040f25f3d8050529b859880fa"
       },
+      "conformanceCasesBefore": 13,
+      "conformanceCasesAfter": 18,
       "conformanceCasesAdded": 5,
       "baselineSuiteReplay": {
         "replayedAgainst": {
@@ -242,7 +323,7 @@
           "material depois de ver os números é escolher a régua pelo resultado.",
           "",
           "ESTE VEREDITO É SOBRE A MUDANÇA CONTAMINADA. Ele calibra o instrumento;",
-          "a conclusão do repositório é a do `change.sealed`, na Task 6."
+          "a conclusão do repositório é a do `change.sealed`."
         ],
         "source": "docs/mudancas-lacradas.lock → preRegisteredThreshold",
         "criteria": [
@@ -296,6 +377,527 @@
           "removed": 33,
           "addedIgnoringWhitespace": 269,
           "removedIgnoringWhitespace": 33
+        }
+      }
+    },
+    "sealed": {
+      "rules": [
+        "R8",
+        "R9",
+        "R10"
+      ],
+      "codes": [
+        "UNCOVERED_WITHOUT_JUSTIFICATION",
+        "UNNECESSARY_SUBSTITUTION_REASON",
+        "SUBSTITUTION_REASON_TOO_SHORT"
+      ],
+      "source": "docs/mudancas-lacradas/b.md",
+      "contaminated": false,
+      "contaminationReason": [
+        "NÃO CONTAMINADA, e é o que separa esta mudança da #1. O texto dela foi",
+        "escrito — junto com os outros dois do pool — antes de existir uma linha",
+        "de implementação, e qual dos três seria implementado foi decidido por uma",
+        "rodada da rede drand que ainda não existia quando o lacre foi commitado.",
+        "Ver o bloco `draw`.",
+        "",
+        "O QUE CONTINUA SEM SER REMOVIDO: o autor conhece as três candidatas desde",
+        "a Task 1. O contrapeso é `seamsUsedOnlyByTheDrawnChange`, que é indício",
+        "contado e não prova de intenção."
+      ],
+      "implementationOrder": [
+        "ddd",
+        "clean"
+      ],
+      "implementationOrderNote": "DDD primeiro, Clean depois — o inverso da mudança #1. A alternância é a contramedida declarada contra a fluência desigual do autor: a vantagem de ser o segundo não pode cair sempre do mesmo lado.",
+      "from": {
+        "ref": "baseline",
+        "commit": "f82e489d24761e4040f25f3d8050529b859880fa"
+      },
+      "conformanceCasesBefore": 13,
+      "conformanceCasesAfter": 21,
+      "conformanceCasesAdded": 8,
+      "baselineSuiteReplay": {
+        "replayedAgainst": {
+          "ref": "measure/change-2/clean",
+          "commit": "cc871360c447e91ac3a8e62a85ec5589c5f9c185"
+        },
+        "compiles": true,
+        "collectionFailures": [],
+        "specFilesReplayed": 19,
+        "testsExecuted": 162
+      },
+      "clean": {
+        "to": {
+          "ref": "measure/change-2/clean",
+          "commit": "cc871360c447e91ac3a8e62a85ec5589c5f9c185"
+        },
+        "pathspec": [
+          "01-clean",
+          "conformance/adapters/clean.ts"
+        ],
+        "filesTouched": {
+          "production": 18,
+          "test": 8
+        },
+        "lines": {
+          "added": 732,
+          "removed": 45,
+          "addedIgnoringWhitespace": 732,
+          "removedIgnoringWhitespace": 45
+        },
+        "layersTouched": [
+          "clean/adapters",
+          "clean/entities",
+          "clean/infrastructure",
+          "clean/usecases"
+        ],
+        "layersTouchedCount": 4,
+        "publicSurfaceDeltaLines": {
+          "added": 260,
+          "removed": 7,
+          "filesChanged": 13
+        },
+        "baselineSuiteReplay": {
+          "untouchedLayers": [],
+          "failuresInTouchedLayers": 18,
+          "failuresInUntouchedLayersOfTheSameArchitecture": 0,
+          "failuresInSharedSpecs": 8,
+          "failuresOutsideTouchedLayers": 8,
+          "failuresOutsideTouchedLayersFiles": [
+            "conformance/conformance.spec.ts",
+            "fixtures/fixtures.spec.ts"
+          ]
+        }
+      },
+      "ddd": {
+        "to": {
+          "ref": "measure/change-2/ddd",
+          "commit": "9a53c07bebdf47323279256d5ff2fff244bf5108"
+        },
+        "pathspec": [
+          "02-ddd",
+          "conformance/adapters/ddd.ts"
+        ],
+        "filesTouched": {
+          "production": 16,
+          "test": 5
+        },
+        "lines": {
+          "added": 837,
+          "removed": 10,
+          "addedIgnoringWhitespace": 837,
+          "removedIgnoringWhitespace": 10
+        },
+        "layersTouched": [
+          "ddd/application",
+          "ddd/domain",
+          "ddd/infrastructure",
+          "ddd/service"
+        ],
+        "layersTouchedCount": 4,
+        "publicSurfaceDeltaLines": {
+          "added": 167,
+          "removed": 7,
+          "filesChanged": 14
+        },
+        "baselineSuiteReplay": {
+          "untouchedLayers": [],
+          "failuresInTouchedLayers": 17,
+          "failuresInUntouchedLayersOfTheSameArchitecture": 0,
+          "failuresInSharedSpecs": 8,
+          "failuresOutsideTouchedLayers": 8,
+          "failuresOutsideTouchedLayersFiles": [
+            "conformance/conformance.spec.ts",
+            "fixtures/fixtures.spec.ts"
+          ]
+        }
+      },
+      "threshold": {
+        "whatThisIs": [
+          "O limiar pré-registrado de `docs/mudancas-lacradas.lock`, aplicado por",
+          "`medicao/metrics/threshold.ts`. Ele foi escrito antes de existir número",
+          "nenhum, e antes de o sorteio decidir qual das três candidatas seria",
+          "implementada.",
+          "",
+          "ESTE É O VEREDITO QUE O ADR PUBLICA. `change.open` calibrou o",
+          "instrumento; a conclusão do repositório é esta."
+        ],
+        "source": "docs/mudancas-lacradas.lock → preRegisteredThreshold",
+        "criteria": [
+          {
+            "id": "layersTouched",
+            "rule": "diferença absoluta >= 1",
+            "observed": "|4 - 4| = 0",
+            "material": false,
+            "decisive": false
+          },
+          {
+            "id": "filesTouchedRatio",
+            "rule": "razão (maior / menor) >= 1.5",
+            "observed": "18 / 16 = 1.125",
+            "material": false,
+            "decisive": false
+          },
+          {
+            "id": "failuresOutsideTouchedLayers",
+            "rule": "um lado > 0 e o outro == 0",
+            "observed": "8 contra 8",
+            "material": false,
+            "decisive": false
+          }
+        ],
+        "material": false,
+        "decidedBy": [],
+        "verdict": "indistinguível ao ruído de estilo de um autor só"
+      },
+      "shared": {
+        "whatThisIs": [
+          "O que a mudança mexeu e não pertence a lado nenhum: o seed, a tabela de",
+          "conformidade, o contrato comum das duas fachadas e o glossário. Ele é",
+          "medido à parte porque somá-lo a um dos dois lados inflaria aquele lado",
+          "com um custo que os dois pagaram juntos — e escondê-lo faria a conta não",
+          "fechar com o diff que qualquer leitor consegue rodar."
+        ],
+        "pathspec": [
+          ".",
+          ":(exclude)01-clean",
+          ":(exclude)02-ddd",
+          ":(exclude)conformance/adapters/clean.ts",
+          ":(exclude)conformance/adapters/ddd.ts"
+        ],
+        "filesTouched": {
+          "production": 8,
+          "test": 2
+        },
+        "lines": {
+          "added": 768,
+          "removed": 22,
+          "addedIgnoringWhitespace": 768,
+          "removedIgnoringWhitespace": 22
+        }
+      }
+    }
+  },
+  "seamsUsedOnlyByTheDrawnChange": {
+    "whatThisIs": [
+      "O INSUMO DE `seamsUsedOnlyByTheDrawnChange`, o backstop anti-acomodação.",
+      "",
+      "A ameaça que o lacre NÃO remove: o autor conhece as três candidatas",
+      "desde a Task 1, e poderia ter deixado as duas arquiteturas prontas para",
+      "receber qualquer uma delas. O indício contado é a costura do baseline",
+      "que uma candidata usa e que MAIS NADA no baseline nomeia — um ponto de",
+      "extensão que o repositório carregava sem consumidor.",
+      "",
+      "AS TRÊS ENTRAM, inclusive as duas não sorteadas, porque sem elas o",
+      "número da sorteada não teria linha de base. E a diferença entre elas vai",
+      "publicada em `derivedFrom`: a lista da SORTEADA é derivada do diff, por",
+      "comparação do corpo de cada interface do baseline com o corpo dela na",
+      "ponta da mudança; a das outras duas é DECLARADA pelo autor a partir do",
+      "texto revelado, porque elas não têm diff. São medidas de qualidades",
+      "diferentes e o artefato diz qual é qual."
+    ],
+    "criterion": [
+      "UMA COSTURA É USADA POR UMA CANDIDATA quando o CORPO da interface — o",
+      "`export interface X { ... }` sem comentários — precisa mudar para que a",
+      "candidata exista. Acrescentar um campo, mudar uma assinatura, remover um",
+      "membro: tudo isso é mexer no ponto de extensão. Reescrever o comentário",
+      "dela não é, e por isso o comparador descarta comentário.",
+      "",
+      "`newSeamsRequired` é o contrapeso, e vale mais que o número principal: as",
+      "costuras que a candidata precisa CRIAR porque o baseline não as tem. O",
+      "medidor confere contra a árvore da tag `baseline` que cada uma de fato",
+      "NÃO existe lá — uma candidata que precisa abrir porta nova é uma",
+      "candidata que não encontrou porta pronta."
+    ],
+    "declarationNote": [
+      "AS LISTAS DAS DUAS NÃO SORTEADAS SÃO LEITURA DO AUTOR sobre o texto",
+      "revelado, e são dado versionado aqui em vez de string enterrada num",
+      "script exatamente por isso: quem discordar discorda de uma lista, com os",
+      "dois textos ao lado para conferir. Elas saem da seção 'Camadas",
+      "atravessadas' de cada candidata, bullet por bullet."
+    ],
+    "measuredAgainst": {
+      "ref": "baseline",
+      "commit": "f82e489d24761e4040f25f3d8050529b859880fa",
+      "note": [
+        "O INVENTÁRIO É O DA TAG `baseline` E NÃO O DA ÁRVORE DE HOJE, e a",
+        "diferença é o ponto. `baselineSeams`, mais acima neste arquivo, é",
+        "medido sobre a árvore de trabalho e já inclui as portas que as duas",
+        "mudanças e a troca de infraestrutura acrescentaram. Medir a costura da",
+        "candidata sorteada contra esse inventário responderia \"a porta que a",
+        "mudança criou existe\", que é uma tautologia com cara de achado."
+      ]
+    },
+    "howToReadTheZero": [
+      "ZERO É AUSÊNCIA DE EVIDÊNCIA DE COSTURA, não evidência de ausência.",
+      "Nenhum número deste bloco prova nem desmente intenção: ele conta um",
+      "indício, e é tudo o que um repositório de um autor só consegue oferecer.",
+      "",
+      "E MAIOR QUE ZERO TAMBÉM NÃO É PROVA. Uma interface de SACO DE ATRIBUTOS",
+      "— `PatientAttributes`, `PrescribingContextAttributes` — tem zero",
+      "consumidores por nome porque todo chamador passa um objeto literal e a",
+      "tipagem estrutural aceita sem escrever o tipo. É por isso que",
+      "`otherFilesImportingTheModule` sai ao lado de `otherConsumersInBaseline`:",
+      "os dois números juntos distinguem \"ninguém usa esta costura\" de \"ninguém",
+      "precisou escrever o nome dela\"."
+    ],
+    "candidates": {
+      "a": {
+        "drawn": false,
+        "file": "docs/mudancas-lacradas/a.md",
+        "summary": "esquema de desmame (taper) no item da prescrição",
+        "derivedFrom": "declaration",
+        "declarationReason": [
+          "O item ganha uma lista de fases no lugar da posologia única: o",
+          "comando de entrada muda nos dois lados, e no DDD a linha do agregado",
+          "também. O repositório NÃO muda de assinatura — o bullet de",
+          "infraestrutura do texto fala de 'gravar e reconstituir', que é",
+          "implementação e não interface. Nenhuma porta nova: a candidata se",
+          "resolve inteira com o que o sistema já sabe."
+        ],
+        "clean": {
+          "derivedFrom": "declaration",
+          "seamsUsed": [
+            {
+              "name": "PrescriptionItemInput",
+              "declaredIn": "01-clean/usecases/commands.ts",
+              "layer": "usecases",
+              "otherConsumersInBaseline": 1,
+              "otherConsumerFiles": [
+                "01-clean/adapters/http/prescription-request.ts"
+              ],
+              "otherFilesImportingTheModule": 4,
+              "usedOnlyByThisChange": false
+            }
+          ],
+          "seamsUsedCount": 1,
+          "seamsUsedOnlyByThisChange": 0,
+          "seamsUsedOnlyByThisChangeFiles": [],
+          "newSeamsRequired": [],
+          "newSeamsRequiredCount": 0
+        },
+        "ddd": {
+          "derivedFrom": "declaration",
+          "seamsUsed": [
+            {
+              "name": "PrescriptionItemCommand",
+              "declaredIn": "02-ddd/application/prescription-commands.ts",
+              "layer": "application",
+              "otherConsumersInBaseline": 0,
+              "otherConsumerFiles": [],
+              "otherFilesImportingTheModule": 5,
+              "usedOnlyByThisChange": true
+            },
+            {
+              "name": "PrescriptionLine",
+              "declaredIn": "02-ddd/domain/model/prescription.ts",
+              "layer": "domain",
+              "otherConsumersInBaseline": 1,
+              "otherConsumerFiles": [
+                "02-ddd/application/prescribing-context-assembler.ts"
+              ],
+              "otherFilesImportingTheModule": 5,
+              "usedOnlyByThisChange": false
+            }
+          ],
+          "seamsUsedCount": 2,
+          "seamsUsedOnlyByThisChange": 1,
+          "seamsUsedOnlyByThisChangeFiles": [
+            "02-ddd/application/prescription-commands.ts"
+          ],
+          "newSeamsRequired": [],
+          "newSeamsRequiredCount": 0
+        }
+      },
+      "b": {
+        "drawn": true,
+        "file": "docs/mudancas-lacradas/b.md",
+        "summary": "cobertura de formulário do plano de saúde e justificativa de não-substituição",
+        "derivedFrom": "diff",
+        "declarationReason": [
+          "`baselineSeamsUsed` NÃO É DECLARADO para esta: ela é a sorteada, tem",
+          "diff, e a lista sai dele. O que fica declarado é a porta nova, e o",
+          "medidor confere que ela realmente não existia no baseline.",
+          "",
+          "É a única das três que acrescenta uma DEPENDÊNCIA DE SAÍDA: o",
+          "formulário é fato de um terceiro que o agregado não tem como carregar",
+          "consigo, e alguém tem de ir buscá-lo."
+        ],
+        "clean": {
+          "derivedFrom": "diff",
+          "seamsUsed": [
+            {
+              "name": "PrescriptionItemInput",
+              "declaredIn": "01-clean/usecases/commands.ts",
+              "layer": "usecases",
+              "otherConsumersInBaseline": 1,
+              "otherConsumerFiles": [
+                "01-clean/adapters/http/prescription-request.ts"
+              ],
+              "otherFilesImportingTheModule": 4,
+              "usedOnlyByThisChange": false
+            },
+            {
+              "name": "SeedData",
+              "declaredIn": "01-clean/adapters/seed-data.ts",
+              "layer": "adapters",
+              "otherConsumersInBaseline": 2,
+              "otherConsumerFiles": [
+                "01-clean/infrastructure/clean.module.ts",
+                "01-clean/infrastructure/seed-file-reader.ts"
+              ],
+              "otherFilesImportingTheModule": 6,
+              "usedOnlyByThisChange": false
+            },
+            {
+              "name": "SeedPatient",
+              "declaredIn": "01-clean/adapters/seed-data.ts",
+              "layer": "adapters",
+              "otherConsumersInBaseline": 1,
+              "otherConsumerFiles": [
+                "01-clean/adapters/in-memory/in-memory-patient-repository.ts"
+              ],
+              "otherFilesImportingTheModule": 6,
+              "usedOnlyByThisChange": false
+            }
+          ],
+          "seamsUsedCount": 3,
+          "seamsUsedOnlyByThisChange": 0,
+          "seamsUsedOnlyByThisChangeFiles": [],
+          "newSeamsRequired": [
+            "HealthPlanFormularyRepository"
+          ],
+          "newSeamsRequiredCount": 1
+        },
+        "ddd": {
+          "derivedFrom": "diff",
+          "seamsUsed": [
+            {
+              "name": "PatientAttributes",
+              "declaredIn": "02-ddd/domain/model/patient.ts",
+              "layer": "domain",
+              "otherConsumersInBaseline": 0,
+              "otherConsumerFiles": [],
+              "otherFilesImportingTheModule": 4,
+              "usedOnlyByThisChange": true
+            },
+            {
+              "name": "PrescribingContextAttributes",
+              "declaredIn": "02-ddd/domain/model/prescribing-context.ts",
+              "layer": "domain",
+              "otherConsumersInBaseline": 0,
+              "otherConsumerFiles": [],
+              "otherFilesImportingTheModule": 2,
+              "usedOnlyByThisChange": true
+            },
+            {
+              "name": "PrescriptionItemCommand",
+              "declaredIn": "02-ddd/application/prescription-commands.ts",
+              "layer": "application",
+              "otherConsumersInBaseline": 0,
+              "otherConsumerFiles": [],
+              "otherFilesImportingTheModule": 5,
+              "usedOnlyByThisChange": true
+            },
+            {
+              "name": "PrescriptionLine",
+              "declaredIn": "02-ddd/domain/model/prescription.ts",
+              "layer": "domain",
+              "otherConsumersInBaseline": 1,
+              "otherConsumerFiles": [
+                "02-ddd/application/prescribing-context-assembler.ts"
+              ],
+              "otherFilesImportingTheModule": 5,
+              "usedOnlyByThisChange": false
+            }
+          ],
+          "seamsUsedCount": 4,
+          "seamsUsedOnlyByThisChange": 3,
+          "seamsUsedOnlyByThisChangeFiles": [
+            "02-ddd/domain/model/patient.ts",
+            "02-ddd/domain/model/prescribing-context.ts",
+            "02-ddd/application/prescription-commands.ts"
+          ],
+          "newSeamsRequired": [
+            "HealthPlanFormularyRepository"
+          ],
+          "newSeamsRequiredCount": 1
+        }
+      },
+      "c": {
+        "drawn": false,
+        "file": "docs/mudancas-lacradas/c.md",
+        "summary": "retificação de prescrição emitida, com histórico imutável",
+        "derivedFrom": "declaration",
+        "declarationReason": [
+          "O texto diz, com estas palavras, que 'o repositório ganha um método",
+          "de atualização' — isso é o corpo da interface mudando, e não só a",
+          "implementação. A leitura passa a devolver `amendments`, o que move o",
+          "recurso da borda no lado DDD. E a operação nova precisa de um comando",
+          "novo, que é a costura que ela cria."
+        ],
+        "clean": {
+          "derivedFrom": "declaration",
+          "seamsUsed": [
+            {
+              "name": "PrescriptionRepository",
+              "declaredIn": "01-clean/usecases/ports/prescription-repository.ts",
+              "layer": "usecases",
+              "otherConsumersInBaseline": 4,
+              "otherConsumerFiles": [
+                "01-clean/adapters/in-memory/in-memory-prescription-repository.ts",
+                "01-clean/infrastructure/clean.module.ts",
+                "01-clean/usecases/issue-prescription.ts",
+                "01-clean/usecases/renew-prescription.ts"
+              ],
+              "otherFilesImportingTheModule": 4,
+              "usedOnlyByThisChange": false
+            }
+          ],
+          "seamsUsedCount": 1,
+          "seamsUsedOnlyByThisChange": 0,
+          "seamsUsedOnlyByThisChangeFiles": [],
+          "newSeamsRequired": [
+            "AmendPrescriptionCommand"
+          ],
+          "newSeamsRequiredCount": 1
+        },
+        "ddd": {
+          "derivedFrom": "declaration",
+          "seamsUsed": [
+            {
+              "name": "PrescriptionRepository",
+              "declaredIn": "02-ddd/domain/repositories/prescription-repository.ts",
+              "layer": "domain",
+              "otherConsumersInBaseline": 4,
+              "otherConsumerFiles": [
+                "02-ddd/application/issue-prescription-service.ts",
+                "02-ddd/application/renew-prescription-service.ts",
+                "02-ddd/infrastructure/in-memory-prescription-repository.ts",
+                "02-ddd/service/prescription-module.ts"
+              ],
+              "otherFilesImportingTheModule": 4,
+              "usedOnlyByThisChange": false
+            },
+            {
+              "name": "PrescriptionResource",
+              "declaredIn": "02-ddd/service/prescription-presenter.ts",
+              "layer": "service",
+              "otherConsumersInBaseline": 1,
+              "otherConsumerFiles": [
+                "02-ddd/service/prescription-controller.ts"
+              ],
+              "otherFilesImportingTheModule": 1,
+              "usedOnlyByThisChange": false
+            }
+          ],
+          "seamsUsedCount": 2,
+          "seamsUsedOnlyByThisChange": 0,
+          "seamsUsedOnlyByThisChangeFiles": [],
+          "newSeamsRequired": [
+            "AmendPrescriptionCommand"
+          ],
+          "newSeamsRequiredCount": 1
         }
       }
     }

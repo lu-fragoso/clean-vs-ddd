@@ -1,32 +1,38 @@
 # A medição
 
-> **Esta medição está contaminada por desenho, e existe para calibrar o
-> instrumento.** A mudança #1 — a da §6.2 do spec — está publicada no
-> `README.md` deste repositório desde o primeiro commit, está no spec e está no
-> plano de implementação. As duas arquiteturas foram escritas por quem a
-> conhecia. Nada desfaz isso, e fingir o contrário seria a versão metodológica
-> do erro que este repositório existe para medir. Os números abaixo validam o
-> medidor; a conclusão do repositório se apoia na **mudança #2**, sorteada na
-> Task 6 por uma rodada da rede drand que não existia quando o lacre foi feito.
+> **ESTA PÁGINA TRAZ DUAS MEDIÇÕES DE MUDANÇA, e só uma delas carrega a
+> conclusão.** A mudança **#1** — a da §6.2 do spec — está publicada no
+> `README.md` deste repositório desde o primeiro commit, e as duas arquiteturas
+> foram escritas por quem a conhecia: ela está **contaminada por desenho** e
+> existe para calibrar o instrumento. A mudança **#2** foi sorteada entre três
+> candidatas lacradas por uma rodada da rede drand que **não existia** quando o
+> lacre foi commitado, e é dela que o
+> [`docs/adr-001-clean-ou-ddd.md`](../docs/adr-001-clean-ou-ddd.md) fala.
 
 ## A conclusão, em três linhas
 
 Contra o limiar escrito em `docs/mudancas-lacradas.lock` **antes de qualquer
-número existir**, a diferença entre as duas arquiteturas ao absorver a mudança
-#1 é **indistinguível ao ruído de estilo de um autor só**.
+número existir** e antes de o sorteio escolher qual candidata seria
+implementada, a diferença entre as duas arquiteturas ao absorver a mudança
+sorteada é
+`indistinguível ao ruído de estilo de um autor só` <!-- medicao:change.sealed.threshold.verdict -->.
 
-As duas atravessaram `4` <!-- medicao:change.open.clean.layersTouchedCount -->
-e `4` <!-- medicao:change.open.ddd.layersTouchedCount --> camadas; o Clean tocou
-`19` <!-- medicao:change.open.clean.filesTouched.production --> arquivos de
-produção contra `17` <!-- medicao:change.open.ddd.filesTouched.production --> do
-DDD, razão de 1,12× — abaixo do 1,5× que o limiar chama de material.
+O Clean tocou `18` <!-- medicao:change.sealed.clean.filesTouched.production -->
+arquivos de produção contra
+`16` <!-- medicao:change.sealed.ddd.filesTouched.production --> do DDD — razão de
+1,125×, abaixo do 1,5× que o limiar chama de material — e as duas atravessaram
+`4` <!-- medicao:change.sealed.clean.layersTouchedCount --> e
+`4` <!-- medicao:change.sealed.ddd.layersTouchedCount --> camadas, diferença
+zero.
 
-Nenhum dos dois lados derrubou um teste numa camada da própria arquitetura que
-ele não tivesse tocado:
-`0` <!-- medicao:change.open.clean.baselineSuiteReplay.failuresInUntouchedLayersOfTheSameArchitecture -->
-e `0` <!-- medicao:change.open.ddd.baselineSuiteReplay.failuresInUntouchedLayersOfTheSameArchitecture -->.
-**E esse zero não quer dizer nada** — ver "O que a calibração descobriu",
-abaixo, que é a seção mais útil deste arquivo.
+**A mudança #1 deu o mesmo veredito**, com números próprios:
+`19` <!-- medicao:change.open.clean.filesTouched.production --> contra
+`17` <!-- medicao:change.open.ddd.filesTouched.production --> arquivos,
+`4` <!-- medicao:change.open.clean.layersTouchedCount --> contra
+`4` <!-- medicao:change.open.ddd.layersTouchedCount --> camadas. Que a
+contaminada e a lacrada tenham concordado é informação — mas o critério que o
+limiar chamou de **decisivo** não pôde operar em nenhuma das duas, e isso está na
+seção "O que esperávamos e não aconteceu" do ADR.
 
 Da **troca de infraestrutura**, medida à parte e a partir da mesma tag
 `baseline`: o Clean trocou a persistência sem tocar
@@ -60,10 +66,13 @@ adicionada e o que é removida, e o padrão do git serve até alguém mudar
 para `myers` de propósito e exige que o medidor a ignore.
 
 **As tags são resolvidas para SHA e gravados no artefato** — mover uma tag
-depois de medir quebra o guarda do CI em vez de mudar um número em silêncio. A
-mudança #1 foi medida de
-`f82e489d24761e4040f25f3d8050529b859880fa` <!-- medicao:change.open.from.commit -->
-até as duas pontas de cada lado.
+depois de medir quebra o guarda do CI em vez de mudar um número em silêncio. As
+duas mudanças foram medidas a partir do MESMO commit,
+`f82e489d24761e4040f25f3d8050529b859880fa` <!-- medicao:change.open.from.commit -->,
+que é a tag `baseline`
+(`f82e489d24761e4040f25f3d8050529b859880fa` <!-- medicao:change.sealed.from.commit -->
+para a mudança #2), até as duas pontas de cada lado. As três branches de medição
+saíram daí de propósito: assim nenhuma herda o que a outra deixou.
 
 **Nenhum relógio, nenhuma aleatoriedade.** Duas execuções de `yarn medir`
 produzem o arquivo byte a byte idêntico; é isso que o par `yarn medir` +
@@ -92,7 +101,7 @@ Na tag do lado Clean a tabela de conformidade ainda está com os 13 casos do
 baseline e o lado DDD ainda não absorveu a mudança. Reaplicar a suíte antiga ali
 mediria uma árvore pela metade. Contra a ponta final — `measure/change-1/ddd` —
 as duas arquiteturas estão verdes nos
-`18` <!-- medicao:conformanceCases --> casos, e as falhas são classificadas por
+`26` <!-- medicao:conformanceCases --> casos, e as falhas são classificadas por
 arquitetura, com as da outra arquitetura fora da conta de cada lado.
 
 O replay executou `162` <!-- medicao:change.open.baselineSuiteReplay.testsExecuted -->
@@ -146,6 +155,118 @@ implementação. Ele diz, literalmente:
 É esse o resultado. Não é fracasso do experimento: é a resposta mais provável, e
 dizê-la é mais útil ao leitor do que arredondar 19 arquivos contra 17 para "o
 Clean venceu".
+
+## A mudança #2 — a lacrada, sorteada, e a que carrega a conclusão
+
+### O sorteio
+
+Três candidatas completas foram escritas **fora do repositório** antes de
+existir uma linha de implementação; o primeiro commit depois do `README.md`
+levou apenas o `sha256` de cada uma, a restrição de pool, o limiar e uma
+**rodada futura** da rede drand.
+
+| | |
+|---|---|
+| Rodada corrente quando o lacre foi commitado | `35119358` <!-- medicao:draw.observedRoundAtSealing --> |
+| Rodada pinada | `35125358` <!-- medicao:draw.round --> |
+| Distância | `6000` <!-- medicao:draw.roundsAhead --> rodadas, cinco horas |
+| `randomness` | `10749855a5597ff74c5c6bcc37f04aae29c1850104af0a8ecac2526ee3274a90` <!-- medicao:draw.randomness --> |
+| `sha256` da assinatura | `10749855a5597ff74c5c6bcc37f04aae29c1850104af0a8ecac2526ee3274a90` <!-- medicao:draw.sha256OfSignature --> |
+| `index` | `1` <!-- medicao:draw.index --> |
+| Sorteada | `b` <!-- medicao:draw.drawnId --> — cobertura de formulário do plano de saúde |
+
+Os dois primeiros valores sendo iguais não é coincidência: no drand a
+`randomness` de uma rodada **é** o sha256 da assinatura dela. Eles saem lado a
+lado em vez de um booleano "confere", porque um booleano que o medidor garante
+ser `true` nunca poderia ser `false` — seria um campo publicado que não deriva
+de nada.
+
+**Os três textos estão no repositório**, inclusive os dois não sorteados, em
+`docs/mudancas-lacradas/`. `medicao/draw.spec.ts` reconfere **offline**, no CI,
+que o índice decorre da aleatoriedade gravada e que os três `sha256`,
+recalculados dos bytes, batem com o lacre — com as quebras construídas: um byte
+a mais num texto, uma rodada trocada, uma cadeia trocada e uma assinatura
+adulterada.
+
+A verificação da **assinatura** contra a chave pública da rede é
+`medicao/verificar-assinatura.mjs`, script separado e **fora do CI** porque
+depende de rede. Ele confirma que a assinatura da rodada verifica contra a chave
+pública da `quicknet` e que a mesma assinatura **não** verifica para a rodada
+seguinte.
+
+### Os números
+
+Ordem de implementação: **DDD primeiro, Clean depois** — o inverso da mudança
+#1. A alternância é a contramedida declarada contra fluência desigual do autor.
+
+| | Clean | DDD |
+|---|---|---|
+| Arquivos de produção tocados | `18` <!-- medicao:change.sealed.clean.filesTouched.production --> | `16` <!-- medicao:change.sealed.ddd.filesTouched.production --> |
+| Arquivos de teste tocados | `8` <!-- medicao:change.sealed.clean.filesTouched.test --> | `5` <!-- medicao:change.sealed.ddd.filesTouched.test --> |
+| Linhas acrescentadas | `732` <!-- medicao:change.sealed.clean.lines.added --> | `837` <!-- medicao:change.sealed.ddd.lines.added --> |
+| Linhas removidas | `45` <!-- medicao:change.sealed.clean.lines.removed --> | `10` <!-- medicao:change.sealed.ddd.lines.removed --> |
+| Linhas acrescentadas ignorando espaço | `732` <!-- medicao:change.sealed.clean.lines.addedIgnoringWhitespace --> | `837` <!-- medicao:change.sealed.ddd.lines.addedIgnoringWhitespace --> |
+| Camadas atravessadas | `4` <!-- medicao:change.sealed.clean.layersTouchedCount --> | `4` <!-- medicao:change.sealed.ddd.layersTouchedCount --> |
+| Superfície pública, linhas acrescentadas | `260` <!-- medicao:change.sealed.clean.publicSurfaceDeltaLines.added --> | `167` <!-- medicao:change.sealed.ddd.publicSurfaceDeltaLines.added --> |
+| Superfície pública, arquivos de declaração | `13` <!-- medicao:change.sealed.clean.publicSurfaceDeltaLines.filesChanged --> | `14` <!-- medicao:change.sealed.ddd.publicSurfaceDeltaLines.filesChanged --> |
+| Testes da baseline quebrados em camada tocada | `18` <!-- medicao:change.sealed.clean.baselineSuiteReplay.failuresInTouchedLayers --> | `17` <!-- medicao:change.sealed.ddd.baselineSuiteReplay.failuresInTouchedLayers --> |
+| Quebrados em camada **não** tocada da mesma arquitetura | `0` <!-- medicao:change.sealed.clean.baselineSuiteReplay.failuresInUntouchedLayersOfTheSameArchitecture --> | `0` <!-- medicao:change.sealed.ddd.baselineSuiteReplay.failuresInUntouchedLayersOfTheSameArchitecture --> |
+| Quebrados no controle compartilhado | `8` <!-- medicao:change.sealed.clean.baselineSuiteReplay.failuresInSharedSpecs --> | `8` <!-- medicao:change.sealed.ddd.baselineSuiteReplay.failuresInSharedSpecs --> |
+
+Compartilhado, medido à parte:
+`8` <!-- medicao:change.sealed.shared.filesTouched.production --> arquivos de
+produção, `2` <!-- medicao:change.sealed.shared.filesTouched.test --> de teste e
+`768` <!-- medicao:change.sealed.shared.lines.added --> linhas acrescentadas. O
+replay executou `162` <!-- medicao:change.sealed.baselineSuiteReplay.testsExecuted -->
+testes de `19` <!-- medicao:change.sealed.baselineSuiteReplay.specFilesReplayed -->
+arquivos, e a suíte antiga ainda coleta:
+`true` <!-- medicao:change.sealed.baselineSuiteReplay.compiles -->.
+
+### O backstop anti-acomodação
+
+O lacre prova que o texto das três é anterior à implementação e que o autor não
+podia saber qual seria sorteada. Ele **não** prova que o autor não acomodou as
+três de antemão. O indício contado é a costura do baseline que a candidata usa e
+que **mais nada no baseline nomeia**.
+
+| | Clean | DDD |
+|---|---|---|
+| Costuras do baseline usadas pela sorteada | `3` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.b.clean.seamsUsedCount --> | `4` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.b.ddd.seamsUsedCount --> |
+| **Usadas e por mais nada no baseline** | `0` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.b.clean.seamsUsedOnlyByThisChange --> | `3` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.b.ddd.seamsUsedOnlyByThisChange --> |
+| Costuras que ela teve de **criar** | `1` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.b.clean.newSeamsRequiredCount --> | `1` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.b.ddd.newSeamsRequiredCount --> |
+| Linha de base — candidata `a`, não sorteada | `0` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.a.clean.seamsUsedOnlyByThisChange --> | `1` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.a.ddd.seamsUsedOnlyByThisChange --> |
+| Linha de base — candidata `c`, não sorteada | `0` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.c.clean.seamsUsedOnlyByThisChange --> | `0` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.c.ddd.seamsUsedOnlyByThisChange --> |
+
+**ZERO É AUSÊNCIA DE EVIDÊNCIA DE COSTURA, NÃO EVIDÊNCIA DE AUSÊNCIA. E maior
+que zero não é prova de intenção.** O três do lado DDD são
+`02-ddd/domain/model/patient.ts, 02-ddd/domain/model/prescribing-context.ts, 02-ddd/application/prescription-commands.ts` <!-- medicao:seamsUsedOnlyByTheDrawnChange.candidates.b.ddd.seamsUsedOnlyByThisChangeFiles -->,
+interfaces de **saco de atributos** cujo único arquivo que escreve o nome delas é
+a fábrica ao lado — todo o resto passa objeto literal, e a tipagem estrutural
+aceita sem nomear o tipo. É por isso que o artefato publica
+`otherFilesImportingTheModule` ao lado de `otherConsumersInBaseline`. A candidata
+**não sorteada** `a` tem o mesmo padrão no mesmo lado, o que mostra que o
+fenômeno segue a arquitetura e não a candidata.
+
+**A lista da sorteada é derivada do DIFF** — comparando o corpo de cada interface
+do baseline com o corpo dela na ponta da mudança. **A das duas não sorteadas é
+declarada pelo autor** em `medicao/pontos.json`, porque elas não têm diff. São
+medidas de qualidades diferentes e o artefato diz qual é qual, em `derivedFrom`.
+
+### O que o merge exigiu e nenhum dos dois diffs contém
+
+**Persistir a justificativa de não-substituição.** A mudança #2 foi implementada
+a partir da tag `baseline`, onde a persistência ainda era em memória; a troca de
+infraestrutura foi medida a partir da mesma tag, onde a justificativa ainda não
+existia. Uma coluna por esquema, a escrita e a leitura nos dois repositórios, e
+`SubstitutionRefusalReason.reconstitute` do lado DDD — ler uma justificativa
+gravada **não** pode reavaliar R10, ou uma receita aceita em março deixaria de
+poder ser lida em abril se o mínimo subisse. Está na história da `main`, fora das
+duas tags, e é declarado aqui em vez de escondido entre elas.
+
+**Cobrir clonazepam no `plan-pleno`.** Todos os casos da mudança #1 prescrevem
+clonazepam para o `pat-bruno`; sem a cobertura, os cinco passariam a violar
+TAMBÉM R8 — duas regras num caso só, que é a propriedade que a tabela existe
+para manter. Uma linha de seed que nenhum dos dois diffs medidos contém.
 
 ## A troca de infraestrutura
 
@@ -321,7 +442,7 @@ não por acaso:
   `8` <!-- medicao:change.open.clean.baselineSuiteReplay.failuresInSharedSpecs -->
   testes quebrados em `conformance/` e `fixtures/` são os mesmos para os dois
   lados: a tabela de conformidade cresceu de 13 para
-  `18` <!-- medicao:conformanceCases --> casos e os pinos antigos falharam. Um
+  `26` <!-- medicao:conformanceCases --> casos e os pinos antigos falharam. Um
   número igual nos dois lados nunca distingue os dois lados.
 
 **O que a Task 6 tem de fazer com isso.** A restrição de pool do lacre exige que
@@ -330,6 +451,13 @@ atravessar as quatro, o critério decisivo volta a ser vacuoso e o ADR precisa
 dizer isso em vez de publicar o zero como achado. Se atravessar três, há
 exatamente uma camada onde o sinal pode aparecer, e aí o zero significa alguma
 coisa.
+
+> **O QUE ACONTECEU, escrito depois:** a sorteada atravessou as **quatro**, e o
+> critério decisivo foi vacuoso pela segunda vez. O ADR publica isso como achado
+> de desenho — um pool cujas candidatas atravessam todas as camadas torna
+> inoperante o critério que o próprio limiar chamou de decisivo — em vez de
+> publicar o zero como se fosse resultado. A previsão feita aqui, antes do
+> sorteio, é o que torna esse achado uma previsão confirmada e não uma desculpa.
 
 ### 2. O par `-w` deu o mesmo número dos dois lados, e isso é informação
 
@@ -393,11 +521,11 @@ vermelho; a mutação foi desfeita.
 - **`arrangeStatements` é gamificável.** Um *builder* esconde setup num helper e
   derruba o número sem reduzir o trabalho. É por isso que ele nunca aparece
   sozinho, e por isso os dois specs de isolamento não têm builder nenhum:
-  `11` <!-- medicao:isolation.clean.arrangeStatements --> statements de arranjo
-  no Clean contra `10` <!-- medicao:isolation.ddd.arrangeStatements --> no DDD.
+  `12` <!-- medicao:isolation.clean.arrangeStatements --> statements de arranjo
+  no Clean contra `12` <!-- medicao:isolation.ddd.arrangeStatements --> no DDD.
 - **`importClosureModules` não distingue um módulo de 10 linhas de um de 300.**
-  `14` <!-- medicao:isolation.clean.importClosureModules --> contra
-  `19` <!-- medicao:isolation.ddd.importClosureModules -->.
+  `16` <!-- medicao:isolation.clean.importClosureModules --> contra
+  `21` <!-- medicao:isolation.ddd.importClosureModules -->.
 - **`frameworkModulesInClosure` é binário na prática.** Zero nos dois lados
   (`0` <!-- medicao:isolation.clean.frameworkModulesInClosure --> e
   `0` <!-- medicao:isolation.ddd.frameworkModulesInClosure -->); ele não mede

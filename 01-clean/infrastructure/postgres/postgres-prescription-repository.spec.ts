@@ -30,6 +30,7 @@ import { Dosage } from '../../entities/dosage.ts'
 import { PrescriptionDate } from '../../entities/prescription-date.ts'
 import { Prescription, PrescriptionItem } from '../../entities/prescription.ts'
 import { SecondPrescriberAuthorization } from '../../entities/second-prescriber-authorization.ts'
+import { SubstitutionRefusalReason } from '../../entities/substitution-refusal-reason.ts'
 import { repositoryKind, seedFilePath } from '../configuration.ts'
 import { readSeedFile } from '../seed-file-reader.ts'
 import { applySchema } from './apply-schema.ts'
@@ -45,9 +46,10 @@ import {
  *
  * Quando ele mudar de verdade, alguém atualiza esta linha de propósito — em
  * vez de afrouxá-la para `> 0`, que é a mudança que transforma o guarda em
- * decoração.
+ * decoração. Subiu de 6 para 7 quando a justificativa de não-substituição —
+ * o dado persistido da mudança #2 — ganhou o teste de ida e volta dela.
  */
-const POSTGRES_INTEGRATION_TESTS = 6
+const POSTGRES_INTEGRATION_TESTS = 7
 
 const SKIP_REASON =
   'REPOSITORY is not "postgres", so no database is available. ' +
@@ -132,6 +134,46 @@ if (repositoryKind() !== 'postgres') {
       expect(found?.items[0]?.medication.id).toBe('med-metformin-850')
       expect(found?.items[0]?.dosage.amount).toBe(850)
       expect(found?.items[0]?.dosage.dailyDose()).toBe(1700)
+      executed += 1
+    })
+
+    it('round-trips the substitution refusal reason added by change #2', async () => {
+      // O SEGUNDO DADO PERSISTIDO QUE O MERGE EXIGIU. Ele não estava na
+      // `baseline` e não está em nenhum dos dois diffs medidos: a mudança #2
+      // foi implementada sobre persistência em memória, e a troca de
+      // infraestrutura foi medida sobre uma árvore em que a justificativa
+      // ainda não existia. As duas só se encontram na `main`, e é aqui que o
+      // encontro é exercitado.
+      const patient = await patients.findById('pat-ana')
+      const prescriber = await practitioners.findById('prac-silva')
+      const ibuprofen = await medications.findById('med-ibuprofen-400')
+      if (patient === null || prescriber === null || ibuprofen === null) {
+        throw new Error('the seed no longer has the rows this spec is written against')
+      }
+
+      await repository.save(
+        new Prescription('presc-0001', patient, prescriber, PrescriptionDate.fromIso('2026-03-01'), [
+          new PrescriptionItem(
+            ibuprofen,
+            new Dosage(400, 'mg', 2, 7),
+            // Com espaço nas pontas DE PROPÓSITO: o objeto de valor apara na
+            // construção, e o que tem de ir ao banco é o texto aparado. Gravar
+            // o cru faria a mesma justificativa ter duas formas na tabela.
+            new SubstitutionRefusalReason('  patient reacted badly to generic version  '),
+          ),
+          new PrescriptionItem(ibuprofen, new Dosage(400, 'mg', 1, 3), null),
+        ]),
+      )
+
+      const found = await repository.findById('presc-0001')
+      expect(found?.items[0]?.substitutionRefusalReason?.text).toBe(
+        'patient reacted badly to generic version',
+      )
+      // E o `null` volta `null`, que é a metade que um `?? ''` apagaria: sem
+      // ela, um item sem justificativa voltaria com uma vazia e R8 passaria a
+      // aceitar o que recusava.
+      expect(found?.items[1]?.substitutionRefusalReason).toBeNull()
+      expect(found?.items[1]?.hasSubstitutionRefusalReason()).toBe(false)
       executed += 1
     })
 
