@@ -1,0 +1,44 @@
+import { PrescriptionRules } from '../entities/prescription-rules.ts'
+import type { IssuePrescriptionCommand } from './commands.ts'
+import type { PrescriptionOutcome } from './outcome.ts'
+import type { DrugInteractionRepository } from './ports/drug-interaction-repository.ts'
+import type { PrescriptionRepository } from './ports/prescription-repository.ts'
+import type { PrescriptionAssembler } from './prescription-assembler.ts'
+
+/**
+ * O interactor de emissão. Ele ORQUESTRA e não decide: montar as entidades é do
+ * assembler, dizer se a prescrição é válida é das regras em `entities/`,
+ * guardar é da *port*. O que sobra para esta classe é a sequência — e essa
+ * sequência é exatamente a regra de aplicação que a Arquitetura Limpa coloca
+ * neste anel.
+ *
+ * Uma prescrição recusada NÃO é persistida. É a única decisão de negócio que
+ * mora aqui, e ela é de aplicação e não de empresa: "o que fazer com uma
+ * prescrição inválida" depende do sistema, enquanto "esta prescrição é
+ * inválida" não depende.
+ */
+export class IssuePrescriptionUseCase {
+  constructor(
+    private readonly assembler: PrescriptionAssembler,
+    private readonly interactions: DrugInteractionRepository,
+    private readonly prescriptions: PrescriptionRepository,
+  ) {}
+
+  async execute(command: IssuePrescriptionCommand): Promise<PrescriptionOutcome> {
+    const prescription = await this.assembler.assemble(command)
+    const rules = new PrescriptionRules(await this.interactions.index())
+
+    const violation = rules.firstViolation(prescription)
+    if (violation !== null) {
+      return { outcome: 'rejected', code: violation.code, detail: violation.detail }
+    }
+
+    await this.prescriptions.save(prescription)
+    return {
+      outcome: 'accepted',
+      prescriptionId: prescription.id,
+      issuedOn: prescription.issuedOn.toIso(),
+      itemCount: prescription.items.length,
+    }
+  }
+}
