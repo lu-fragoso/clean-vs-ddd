@@ -17,7 +17,11 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 interface Seed {
-  policy: { renewalValidityWindowDays: number; rejectingInteractionSeverity: string }
+  policy: {
+    renewalValidityWindowDays: number
+    rejectingInteractionSeverity: string
+    secondPrescriberAuthorizationAboveDays: number
+  }
   activeIngredients: ReadonlyArray<{ id: string }>
   medications: ReadonlyArray<{
     id: string
@@ -36,6 +40,11 @@ interface Item {
   dosage: { amount: number; unit: string; frequencyPerDay: number; durationDays: number }
 }
 
+interface Authorization {
+  authorizedBy: string
+  authorizedOn: string
+}
+
 interface Case {
   id: string
   description: string
@@ -47,12 +56,14 @@ interface Case {
     prescribedBy?: string
     issuedOn?: string
     items?: readonly Item[]
+    authorization?: Authorization
     renewedOn?: string
     original?: {
       patientId: string
       prescribedBy: string
       issuedOn: string
       items: readonly Item[]
+      authorization?: Authorization
     }
   }
   expected: { outcome: 'accepted' | 'rejected'; code?: string }
@@ -65,7 +76,12 @@ const read = <T>(file: string): T =>
 const seed = read<Seed>('seed.json')
 const table = read<{ cases: readonly Case[] }>('conformance.json')
 
-/** Os seis códigos do glossário, literais. Nenhum a mais, nenhum a menos. */
+/**
+ * Os sete códigos do glossário, literais. Nenhum a mais, nenhum a menos.
+ *
+ * `SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED` entrou com a MUDANÇA #1; os seis
+ * primeiros são do baseline.
+ */
 const RULE_CODES = [
   'ALLERGY_CONFLICT',
   'CONTROLLED_LICENSE_REQUIRED',
@@ -73,6 +89,7 @@ const RULE_CODES = [
   'DRUG_INTERACTION',
   'MAX_DURATION_EXCEEDED',
   'RENEWAL_WINDOW_EXPIRED',
+  'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED',
 ]
 
 const medicationsById = new Map(seed.medications.map((medication) => [medication.id, medication]))
@@ -92,6 +109,7 @@ function prescriptionOf(testCase: Case): {
   prescribedBy: string
   issuedOn: string
   items: readonly Item[]
+  authorization?: Authorization
 } {
   const command = testCase.command
   if (command.type === 'renewPrescription') {
@@ -104,6 +122,7 @@ function prescriptionOf(testCase: Case): {
     prescribedBy: command.prescribedBy ?? '',
     issuedOn: command.issuedOn ?? '',
     items: command.items ?? [],
+    ...(command.authorization === undefined ? {} : { authorization: command.authorization }),
   }
 }
 
@@ -114,7 +133,7 @@ function daysBetween(from: string, to: string): number {
   return Math.round((end - start) / 86_400_000)
 }
 
-/** Quais das seis regras este caso viola. A resposta tem de ser 0 ou 1. */
+/** Quais das sete regras este caso viola. A resposta tem de ser 0 ou 1. */
 function rulesViolatedBy(testCase: Case): readonly string[] {
   const prescription = prescriptionOf(testCase)
   const patient = patientsById.get(prescription.patientId)
@@ -156,6 +175,24 @@ function rulesViolatedBy(testCase: Case): readonly string[] {
   const hasControlled = medications.some((medication) => medication?.controlled === true)
   if (hasControlled && practitioner?.controlledLicense !== true) {
     violated.push('CONTROLLED_LICENSE_REQUIRED')
+  }
+
+  // R7, da MUDANÇA #1. As três cláusulas, na ordem em que o glossário as
+  // escreve: só medicamento controlado, só acima do limiar, e quem autoriza
+  // não pode ser quem prescreve. A terceira está aqui porque uma autorização
+  // do próprio prescritor existe e NÃO vale — se este conferente a tratasse
+  // como válida, o caso `rejected-self-authorized-...` apareceria violando
+  // zero regras e a asserção de "exatamente uma" acusaria.
+  const needsSecondPrescriber = prescription.items.some((item, index) => {
+    const medication = medications[index]
+    if (medication?.controlled !== true) return false
+    return item.dosage.durationDays > seed.policy.secondPrescriberAuthorizationAboveDays
+  })
+  if (needsSecondPrescriber) {
+    const authorization = prescription.authorization
+    if (authorization === undefined || authorization.authorizedBy === prescription.prescribedBy) {
+      violated.push('SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED')
+    }
   }
 
   if (testCase.command.type === 'renewPrescription') {
@@ -203,11 +240,11 @@ describe('seed', () => {
 
 describe('conformance table', () => {
   it('holds the pinned number of cases', () => {
-    // Pino literal, nunca desigualdade: uma tabela que encolhesse de 13 para 3
-    // casos continuaria "cobrindo os seis códigos" e passaria verde numa
-    // asserção frouxa.
-    expect(table.cases).toHaveLength(13)
-    expect(new Set(table.cases.map((testCase) => testCase.id)).size).toBe(13)
+    // Pino literal, nunca desigualdade: uma tabela que encolhesse de 18 para 3
+    // casos continuaria "cobrindo os sete códigos" e passaria verde numa
+    // asserção frouxa. Eram 13 no baseline; a mudança #1 acrescentou cinco.
+    expect(table.cases).toHaveLength(18)
+    expect(new Set(table.cases.map((testCase) => testCase.id)).size).toBe(18)
   })
 
   it('references only seed entities', () => {
@@ -215,6 +252,14 @@ describe('conformance table', () => {
       const prescription = prescriptionOf(testCase)
       expect(patientsById.has(prescription.patientId), testCase.id).toBe(true)
       expect(practitionersById.has(prescription.prescribedBy), testCase.id).toBe(true)
+      if (prescription.authorization !== undefined) {
+        // Quem autoriza é um profissional do seed, como quem prescreve. Um id
+        // inventado faria o caso passar por R7 por um motivo que não é a regra.
+        expect(
+          practitionersById.has(prescription.authorization.authorizedBy),
+          testCase.id,
+        ).toBe(true)
+      }
       expect(prescription.items.length, testCase.id).toBeGreaterThan(0)
       for (const item of prescription.items) {
         expect(medicationsById.has(item.medicationId), `${testCase.id}/${item.medicationId}`).toBe(
@@ -224,30 +269,44 @@ describe('conformance table', () => {
     }
   })
 
-  it('rejects once for each of the six rule codes and no more', () => {
+  it('rejects at least once for each of the seven rule codes and never for anything else', () => {
     const rejected = table.cases.filter((testCase) => testCase.expected.outcome === 'rejected')
     const codes = rejected
       .map((testCase) => testCase.expected.code ?? '')
       .sort((left, right) => left.localeCompare(right))
-    // R6 tem duas condições e um código só, então aparece duas vezes.
-    expect(codes).toEqual([...RULE_CODES, 'RENEWAL_WINDOW_EXPIRED'].sort())
+    // R6 tem duas condições e um código só, então aparece duas vezes. R7 tem
+    // três recusas — sem autorização, auto-autorizada e a fronteira de 31
+    // dias — e também um código só. A lista literal é o pino; o `Set` é o que
+    // prova que nenhum código fora dos sete apareceu.
+    expect(codes).toEqual(
+      [
+        ...RULE_CODES,
+        'RENEWAL_WINDOW_EXPIRED',
+        'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED',
+        'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED',
+      ].sort(),
+    )
     expect(new Set(codes)).toEqual(new Set(RULE_CODES))
   })
 
-  it('covers both boundaries the plan asks for, plus the renewal one', () => {
+  it('covers every boundary with its own expected outcome, pinned one by one', () => {
+    // O par de R7 obrigou a trocar esta asserção. No baseline toda fronteira
+    // ACEITAVA, e bastava um `toBe('accepted')` para todas; a fronteira alta de
+    // R7 — 31 dias — é uma RECUSA, e manter a asserção antiga obrigaria a
+    // tirá-la da lista de fronteiras, que seria esconder o caso que mais
+    // importa. O pino agora é por id E por desfecho, que é mais forte do que
+    // era antes.
     const boundaries = table.cases
       .filter((testCase) => testCase.boundary === true)
-      .map((testCase) => testCase.id)
+      .map((testCase) => `${testCase.id}: ${testCase.expected.outcome}`)
       .sort((left, right) => left.localeCompare(right))
     expect(boundaries).toEqual([
-      'boundary-daily-dose-exactly-at-the-limit',
-      'boundary-duration-exactly-at-the-limit',
-      'boundary-renewal-on-the-last-day-of-the-window',
+      'boundary-controlled-duration-exactly-at-the-threshold: accepted',
+      'boundary-controlled-duration-one-day-above-the-threshold: rejected',
+      'boundary-daily-dose-exactly-at-the-limit: accepted',
+      'boundary-duration-exactly-at-the-limit: accepted',
+      'boundary-renewal-on-the-last-day-of-the-window: accepted',
     ])
-    for (const testCase of table.cases) {
-      if (testCase.boundary !== true) continue
-      expect(testCase.expected.outcome, testCase.id).toBe('accepted')
-    }
   })
 
   it('makes every rejection case violate exactly one rule', () => {

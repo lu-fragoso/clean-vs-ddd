@@ -24,7 +24,7 @@
 // E por que não é erro de domínio: o domínio não tem como saber que um id não
 // existe — quem sabe é quem guarda. Este erro é da camada que orquestra a
 // busca, e é por isso que ele mora em `application/` e não em `domain/`.
-export type ReferenceKind = 'patient' | 'practitioner' | 'medication'
+export type ReferenceKind = 'patient' | 'practitioner' | 'medication' | 'prescription'
 
 export class UnknownReference extends Error {
   readonly kind: ReferenceKind
@@ -50,6 +50,17 @@ export class UnknownReference extends Error {
 
   static medications(ids: readonly string[]): UnknownReference {
     return new UnknownReference('medication', [...ids].sort())
+  }
+
+  /**
+   * Acrescentado pela mudança #1, com a rota de leitura da autorização.
+   *
+   * Pedir a autorização de uma prescrição que não existe é da mesma família
+   * dos outros três: referência que o sistema não consegue resolver, e não
+   * recusa clínica. A borda a traduz para 404 no mesmo ponto.
+   */
+  static prescription(id: string): UnknownReference {
+    return new UnknownReference('prescription', [id])
   }
 
   static is(error: unknown): error is UnknownReference {

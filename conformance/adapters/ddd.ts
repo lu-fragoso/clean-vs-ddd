@@ -34,11 +34,42 @@ import {
 import { PrescriptionRejected } from '../../02-ddd/domain/errors/prescription-rejected.ts'
 import type { IssuePrescriptionService } from '../../02-ddd/application/issue-prescription-service.ts'
 import type { RenewPrescriptionService } from '../../02-ddd/application/renew-prescription-service.ts'
-import type { ConformanceCommand, ConformanceResult, PrescriptionFacade } from '../runner.ts'
+import type { IssuePrescriptionCommand } from '../../02-ddd/application/prescription-commands.ts'
+import type {
+  ConformanceCommand,
+  ConformancePrescription,
+  ConformanceResult,
+  PrescriptionFacade,
+} from '../runner.ts'
 
 export interface DddConformanceFacade {
   readonly run: PrescriptionFacade
   close(): Promise<void>
+}
+
+/**
+ * A tradução do comando da tabela para o comando do serviço de aplicação.
+ *
+ * Ela virou função com a MUDANÇA #1: a autorização entrou no contrato comum, e
+ * emissão e renovação precisam da mesma conversão. Escrevê-la duas vezes
+ * abriria a chance de as duas divergirem em silêncio.
+ *
+ * A chave `authorization` só aparece quando a tabela a traz: ausente e
+ * `undefined` são a mesma coisa para o serviço, e repetir a chave vazia faria
+ * o comando mentir sobre o que foi pedido.
+ */
+function toIssueCommand(prescription: ConformancePrescription): IssuePrescriptionCommand {
+  const authorization = prescription.authorization
+  return {
+    patientId: prescription.patientId,
+    prescribedBy: prescription.prescribedBy,
+    issuedOn: prescription.issuedOn,
+    items: prescription.items.map((item) => ({
+      medicationId: item.medicationId,
+      dosage: item.dosage,
+    })),
+    ...(authorization === undefined ? {} : { authorization }),
+  }
 }
 
 export async function createDddConformanceFacade(): Promise<DddConformanceFacade> {
@@ -58,27 +89,11 @@ export async function createDddConformanceFacade(): Promise<DddConformanceFacade
   ): Promise<ConformanceResult> => {
     try {
       if (command.type === 'issuePrescription') {
-        await issuing.execute({
-          patientId: command.patientId,
-          prescribedBy: command.prescribedBy,
-          issuedOn: command.issuedOn,
-          items: command.items.map((item) => ({
-            medicationId: item.medicationId,
-            dosage: item.dosage,
-          })),
-        })
+        await issuing.execute(toIssueCommand(command))
       } else {
         await renewing.execute({
           renewedOn: command.renewedOn,
-          original: {
-            patientId: command.original.patientId,
-            prescribedBy: command.original.prescribedBy,
-            issuedOn: command.original.issuedOn,
-            items: command.original.items.map((item) => ({
-              medicationId: item.medicationId,
-              dosage: item.dosage,
-            })),
-          },
+          original: toIssueCommand(command.original),
         })
       }
       return { outcome: 'accepted' }

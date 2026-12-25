@@ -18,7 +18,9 @@ import { InvariantViolation } from '../domain/errors/invariant-violation.ts'
 import { MedicationId, PatientId, PractitionerId } from '../domain/model/identifiers.ts'
 import { PrescribingContext } from '../domain/model/prescribing-context.ts'
 import { PrescriptionDate } from '../domain/model/prescription-date.ts'
+import { SecondPrescriberAuthorization } from '../domain/model/second-prescriber-authorization.ts'
 import { SevereInteractionPolicy } from '../domain/services/severe-interaction-policy.ts'
+import type { SecondPrescriberPolicy } from '../domain/model/second-prescriber-policy.ts'
 import type { PrescriptionLine } from '../domain/model/prescription.ts'
 import type { DrugInteractionRepository } from '../domain/repositories/drug-interaction-repository.ts'
 import type { MedicationRepository } from '../domain/repositories/medication-repository.ts'
@@ -31,6 +33,8 @@ export interface AssembledPrescription {
   readonly issuedOn: PrescriptionDate
   readonly lines: readonly PrescriptionLine[]
   readonly context: PrescribingContext
+  /** `null` quando o comando não trouxe autorização nenhuma. */
+  readonly authorization: SecondPrescriberAuthorization | null
 }
 
 export class PrescribingContextAssembler {
@@ -39,6 +43,13 @@ export class PrescribingContextAssembler {
     private readonly practitioners: PractitionerRepository,
     private readonly medications: MedicationRepository,
     private readonly interactions: DrugInteractionRepository,
+    /**
+     * O limiar de R7, injetado como VALOR — do mesmo jeito que a janela de
+     * renovação é injetada no serviço que a usa. Ele vem de
+     * `policy.secondPrescriberAuthorizationAboveDays` no seed, e quem o lê é
+     * a infraestrutura.
+     */
+    private readonly secondPrescriber: SecondPrescriberPolicy,
   ) {}
 
   async assemble(command: IssuePrescriptionCommand): Promise<AssembledPrescription> {
@@ -79,7 +90,39 @@ export class PrescribingContextAssembler {
         prescriber,
         medications: found,
         interactions: SevereInteractionPolicy.over(catalogue),
+        secondPrescriber: this.secondPrescriber,
       }),
+      authorization: await this.authorizationOf(command),
     }
+  }
+
+  /**
+   * A autorização do comando, já como objeto de valor.
+   *
+   * QUEM AUTORIZA É RESOLVIDO PELO REPOSITÓRIO, como o prescritor é: um
+   * segundo prescritor que não existe é referência desconhecida — pedido
+   * malformado — e não uma autorização válida. Sem esta busca, autorizar com
+   * um id inventado passaria por R7, e a regra teria um buraco do tamanho de
+   * uma string qualquer.
+   *
+   * O que esta função NÃO faz é decidir se a autorização vale: "quem autoriza
+   * não pode ser quem prescreve" é invariante do agregado e é lá que ela
+   * dispara. Se essa condição aparecesse aqui, a invariante teria saído da
+   * fronteira do agregado.
+   */
+  private async authorizationOf(
+    command: IssuePrescriptionCommand,
+  ): Promise<SecondPrescriberAuthorization | null> {
+    const requested = command.authorization
+    if (requested === undefined || requested === null) return null
+
+    const authorizerId = PractitionerId.of(requested.authorizedBy)
+    const authorizer = await this.practitioners.findById(authorizerId)
+    if (authorizer === null) throw UnknownReference.practitioner(requested.authorizedBy)
+
+    return SecondPrescriberAuthorization.given({
+      authorizedBy: authorizer.id,
+      authorizedOn: PrescriptionDate.parse(requested.authorizedOn),
+    })
   }
 }

@@ -26,6 +26,10 @@
 //   R4 (controlado)— aqui. É sobre o conjunto contra o prescritor.
 //   R6 (renovação) — aqui, em `renew`. É sobre a prescrição inteira contra uma
 //                    data e uma política.
+//   R7 (2º prescritor, da MUDANÇA #1) — aqui. É sobre o conjunto contra a
+//                    autorização que veio no pedido, com o limiar vindo do
+//                    contexto. O cálculo é de `SecondPrescriberPolicy`; a
+//                    decisão é daqui, como em R2.
 //
 // SOBRE A IDENTIDADE. `PrescriptionId` vem de fora, de
 // `PrescriptionRepository.nextIdentity()` — a identidade é alocada pelo
@@ -43,6 +47,7 @@ import type { MedicationId, PatientId, PractitionerId, PrescriptionId } from './
 import type { PrescribingContext } from './prescribing-context.ts'
 import type { PrescriptionDate } from './prescription-date.ts'
 import type { RenewalPolicy } from './renewal-policy.ts'
+import type { SecondPrescriberAuthorization } from './second-prescriber-authorization.ts'
 
 export interface PrescriptionLine {
   readonly medicationId: MedicationId
@@ -53,6 +58,14 @@ export interface PrescriptionOrder {
   readonly id: PrescriptionId
   readonly issuedOn: PrescriptionDate
   readonly lines: readonly PrescriptionLine[]
+  /**
+   * A autorização de um segundo prescritor, da MUDANÇA #1.
+   *
+   * Ela entra no PEDIDO e não no contexto porque é algo que quem prescreve
+   * apresenta, e não um fato carregado de fora. Opcional, porque a imensa
+   * maioria das prescrições não tem nenhuma.
+   */
+  readonly authorization?: SecondPrescriberAuthorization
 }
 
 export interface RenewalOrder {
@@ -69,6 +82,16 @@ export class Prescription {
     readonly issuedOn: PrescriptionDate,
     private readonly lines: readonly PrescriptionItem[],
     readonly renewedFrom: PrescriptionId | null,
+    /**
+     * O DADO NOVO da mudança #1, guardado dentro do agregado.
+     *
+     * É campo e não `get`, como `renewedFrom`: não há cálculo para esconder.
+     * Sendo campo, ele também não aparece no protótipo — e o guarda
+     * estrutural de `prescription-invariant.spec.ts`, que pina a lista de
+     * membros da instância, continua falando do que ele existe para proteger:
+     * os caminhos de criação e a ausência de mutação.
+     */
+    readonly authorization: SecondPrescriberAuthorization | null,
   ) {}
 
   /**
@@ -112,6 +135,28 @@ export class Prescription {
       throw PrescriptionRejected.controlledLicenseRequired(context.prescriber.id)
     }
 
+    // R7 — controlado acima do limiar exige um SEGUNDO prescritor. O cálculo
+    // é da política do contexto; a decisão é daqui, como em R2.
+    const authorization = order.authorization ?? null
+    const needsSecondPrescriber = context.secondPrescriber.firstItemRequiringSecondPrescriber(items)
+    if (needsSecondPrescriber !== null) {
+      if (authorization === null) {
+        throw PrescriptionRejected.secondPrescriberAuthorizationRequired(
+          `${needsSecondPrescriber.medicationId} is controlled and was prescribed for ` +
+            `${needsSecondPrescriber.dosage.durationDays} days, above the ` +
+            `${context.secondPrescriber.aboveDurationDays} day threshold, with no second ` +
+            'prescriber authorization',
+        )
+      }
+      if (!authorization.isFrom(context.prescriber.id)) {
+        throw PrescriptionRejected.secondPrescriberAuthorizationRequired(
+          `practitioner ${authorization.authorizedBy} prescribed and authorized the same ` +
+            'prescription; a second prescriber who is the first prescriber is not a second ' +
+            'prescriber',
+        )
+      }
+    }
+
     return new Prescription(
       order.id,
       context.patient.id,
@@ -119,6 +164,7 @@ export class Prescription {
       order.issuedOn,
       items,
       null,
+      authorization,
     )
   }
 
@@ -148,6 +194,12 @@ export class Prescription {
       order.renewedOn,
       this.lines,
       this.id,
+      // A autorização acompanha os itens que ela autorizou. Na prática ela é
+      // sempre `null` aqui, porque R6 recusa renovar qualquer prescrição com
+      // item controlado e R7 só se aplica a controlados — mas escrever
+      // `null` nesta linha seria apagar um dado por uma coincidência entre
+      // duas regras, e a coincidência pode deixar de valer.
+      this.authorization,
     )
   }
 

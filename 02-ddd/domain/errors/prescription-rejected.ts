@@ -1,4 +1,8 @@
-// A recusa clínica: as seis regras do glossário, com os seis códigos.
+// A recusa clínica: as sete regras do glossário, com os sete códigos.
+//
+// R7 entrou com a MUDANÇA #1 e não estava aqui no baseline. O registro
+// importa: quem lê este arquivo tem direito de saber quais códigos as duas
+// arquiteturas já conheciam quando foram escritas.
 //
 // Ela é lançada de DENTRO do agregado. Essa é a escolha de modelagem central
 // deste lado do repositório: não existe um validador que olha uma prescrição
@@ -15,7 +19,7 @@
 // persistência escolher o modelo.
 import type { ActiveIngredientId, MedicationId, PractitionerId } from '../model/identifiers.ts'
 
-/** Os seis códigos do `docs/linguagem-ubiqua.md`, exatamente como lá. */
+/** Os sete códigos do `docs/linguagem-ubiqua.md`, exatamente como lá. */
 export type RejectionCode =
   | 'ALLERGY_CONFLICT'
   | 'DRUG_INTERACTION'
@@ -23,6 +27,7 @@ export type RejectionCode =
   | 'CONTROLLED_LICENSE_REQUIRED'
   | 'DAILY_DOSE_EXCEEDED'
   | 'RENEWAL_WINDOW_EXPIRED'
+  | 'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED'
 
 export class PrescriptionRejected extends Error {
   readonly code: RejectionCode
@@ -87,6 +92,19 @@ export class PrescriptionRejected extends Error {
   /** R6, nas suas duas metades — fora da janela, e qualquer item controlado. */
   static renewalWindowExpired(reason: string): PrescriptionRejected {
     return new PrescriptionRejected('RENEWAL_WINDOW_EXPIRED', reason)
+  }
+
+  /**
+   * R7, da mudança #1, nas suas duas metades: não há autorização, ou a
+   * autorização é do próprio prescritor.
+   *
+   * UM CÓDIGO PARA AS DUAS, com `reason` distinguindo, pelo mesmo desenho de
+   * R6: o código é o que `fixtures/conformance.json` compara entre as duas
+   * arquiteturas, e um oitavo código para a auto-autorização seria uma recusa
+   * que `docs/mudanca-planejada.md` não pede.
+   */
+  static secondPrescriberAuthorizationRequired(reason: string): PrescriptionRejected {
+    return new PrescriptionRejected('SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED', reason)
   }
 
   /**

@@ -43,6 +43,7 @@ import { PrescribingContext } from './prescribing-context.ts'
 import { Prescription } from './prescription.ts'
 import { PrescriptionDate } from './prescription-date.ts'
 import { SevereInteractionPolicy } from '../services/severe-interaction-policy.ts'
+import { SecondPrescriberPolicy } from './second-prescriber-policy.ts'
 
 describe('a prescription whose items interact severely', () => {
   it('is rejected with DRUG_INTERACTION', () => {
@@ -87,6 +88,7 @@ describe('a prescription whose items interact severely', () => {
       prescriber,
       medications: [warfarin, aspirin],
       interactions: SevereInteractionPolicy.over(catalogue),
+      secondPrescriber: SecondPrescriberPolicy.aboveDays(30),
     })
     const order = {
       id: PrescriptionId.of('presc-0001'),
@@ -163,6 +165,7 @@ describe('a prescription whose items interact severely', () => {
       }),
       medications: [aspirin, ibuprofen],
       interactions: SevereInteractionPolicy.over(catalogue),
+      secondPrescriber: SecondPrescriberPolicy.aboveDays(30),
     })
 
     const prescription = Prescription.issue(

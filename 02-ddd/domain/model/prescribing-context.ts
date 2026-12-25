@@ -27,6 +27,7 @@ import type { Practitioner } from './practitioner.ts'
 import type { Medication } from './medication.ts'
 import type { MedicationId } from './identifiers.ts'
 import type { SevereInteractionPolicy } from '../services/severe-interaction-policy.ts'
+import type { SecondPrescriberPolicy } from './second-prescriber-policy.ts'
 import { InvariantViolation } from '../errors/invariant-violation.ts'
 
 export interface PrescribingContextAttributes {
@@ -34,6 +35,17 @@ export interface PrescribingContextAttributes {
   readonly prescriber: Practitioner
   readonly medications: readonly Medication[]
   readonly interactions: SevereInteractionPolicy
+  /**
+   * O limiar de R7, acrescentado pela MUDANÇA #1.
+   *
+   * Ele entra no CONTEXTO e não no pedido porque é um fato carregado de fora
+   * — política vinda do seed —, e não algo que quem prescreve escolhe. É o
+   * mesmo lugar em que `interactions` já estava, pela mesma razão. O
+   * atributo é OBRIGATÓRIO: um padrão silencioso deixaria qualquer chamador
+   * montar um contexto sem R7 e o agregado aceitaria uma prescrição que a
+   * regra recusa.
+   */
+  readonly secondPrescriber: SecondPrescriberPolicy
 }
 
 export class PrescribingContext {
@@ -43,6 +55,7 @@ export class PrescribingContext {
     readonly patient: Patient,
     readonly prescriber: Practitioner,
     readonly interactions: SevereInteractionPolicy,
+    readonly secondPrescriber: SecondPrescriberPolicy,
     medications: readonly Medication[],
   ) {
     this.medicationsById = new Map(medications.map((medication) => [medication.id, medication]))
@@ -53,6 +66,7 @@ export class PrescribingContext {
       attributes.patient,
       attributes.prescriber,
       attributes.interactions,
+      attributes.secondPrescriber,
       attributes.medications,
     )
   }

@@ -48,6 +48,9 @@ export class RenewPrescriptionService {
         id: await this.prescriptions.nextIdentity(),
         issuedOn: assembled.issuedOn,
         lines: assembled.lines,
+        ...(assembled.authorization === null
+          ? {}
+          : { authorization: assembled.authorization }),
       },
       assembled.context,
     )
