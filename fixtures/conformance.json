@@ -21,10 +21,22 @@
     "tabela de regras do plano determina: fora da janela de validade, e qualquer",
     "item controlado. Os dois casos abaixo cobrem as duas metades.",
     "",
-    "Nenhuma data é lida de relógio: `issuedOn` e `renewedOn` são parâmetro do",
-    "comando. A janela de renovação é `policy.renewalValidityWindowDays` do",
-    "seed, hoje 30 dias — uma prescrição de 2026-03-01 é renovável até",
-    "2026-03-31, inclusive."
+    "Nenhuma data é lida de relógio: `issuedOn`, `renewedOn` e `authorizedOn`",
+    "são parâmetro do comando. A janela de renovação é",
+    "`policy.renewalValidityWindowDays` do seed, hoje 30 dias — uma prescrição",
+    "de 2026-03-01 é renovável até 2026-03-31, inclusive.",
+    "",
+    "MUDANÇA #1 (Task 4): os cinco últimos casos exercitam R7, a regra do",
+    "segundo prescritor. Eles usam `med-clonazepam-2` porque ele é o único",
+    "medicamento controlado do seed cuja `maxDurationDays` passa de 30 — com a",
+    "morfina, qualquer duração acima do limiar violaria R3 antes de R7 e o caso",
+    "deixaria de disparar exatamente uma regra.",
+    "",
+    "O QUINTO CASO — `rejected-self-authorized-controlled-above-threshold` —",
+    "está na tabela e não num teste de unidade de propósito: é a cláusula 'quem",
+    "autoriza não pode ser quem prescreve', e deixá-la fora do controle comum",
+    "permitiria que as duas arquiteturas divergissem nela sem que nada",
+    "acusasse."
   ],
 
   "cases": [
@@ -281,6 +293,100 @@
         }
       },
       "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "accepted-controlled-above-threshold-with-authorization",
+      "description": "accepts a controlled medication above the duration threshold when a second prescriber authorized it",
+      "rule": "R7",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-clonazepam-2",
+            "dosage": { "amount": 2, "unit": "mg", "frequencyPerDay": 1, "durationDays": 45 }
+          }
+        ],
+        "authorization": { "authorizedBy": "prac-souza", "authorizedOn": "2026-03-01" }
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "rejected-controlled-above-threshold-without-authorization",
+      "description": "rejects a controlled medication above the duration threshold with no second prescriber authorization",
+      "rule": "R7",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-clonazepam-2",
+            "dosage": { "amount": 2, "unit": "mg", "frequencyPerDay": 1, "durationDays": 45 }
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED" }
+    },
+    {
+      "id": "rejected-self-authorized-controlled-above-threshold",
+      "description": "rejects an authorization given by the prescriber himself, who is not a second prescriber",
+      "rule": "R7",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-clonazepam-2",
+            "dosage": { "amount": 2, "unit": "mg", "frequencyPerDay": 1, "durationDays": 45 }
+          }
+        ],
+        "authorization": { "authorizedBy": "prac-silva", "authorizedOn": "2026-03-01" }
+      },
+      "expected": { "outcome": "rejected", "code": "SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED" }
+    },
+    {
+      "id": "boundary-controlled-duration-exactly-at-the-threshold",
+      "description": "accepts a controlled medication whose duration is exactly the threshold, with no authorization",
+      "rule": "R7",
+      "boundary": true,
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-clonazepam-2",
+            "dosage": { "amount": 2, "unit": "mg", "frequencyPerDay": 1, "durationDays": 30 }
+          }
+        ]
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "boundary-controlled-duration-one-day-above-the-threshold",
+      "description": "rejects a controlled medication one day above the threshold, with no authorization",
+      "rule": "R7",
+      "boundary": true,
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-clonazepam-2",
+            "dosage": { "amount": 2, "unit": "mg", "frequencyPerDay": 1, "durationDays": 31 }
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED" }
     }
   ]
 }

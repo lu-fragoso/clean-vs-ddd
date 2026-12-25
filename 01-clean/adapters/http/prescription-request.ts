@@ -2,6 +2,7 @@ import type {
   IssuePrescriptionCommand,
   PrescriptionItemInput,
   RenewPrescriptionCommand,
+  SecondPrescriberAuthorizationInput,
 } from '../../usecases/commands.ts'
 
 /**
@@ -59,17 +60,36 @@ function toItem(value: unknown, index: number): PrescriptionItemInput {
   }
 }
 
+/**
+ * A autorização é OPCIONAL no corpo e, quando vem, é verificada inteira.
+ *
+ * Um corpo com `authorization: {}` é malformado e não "sem autorização": quem
+ * mandou a chave quis autorizar. Tratar os dois casos igual deixaria um erro
+ * de digitação virar uma recusa clínica de R7, que é a resposta errada pelo
+ * motivo errado.
+ */
+function toAuthorization(value: unknown): SecondPrescriberAuthorizationInput | undefined {
+  if (value === undefined || value === null) return undefined
+  const authorization = asRecord(value, 'authorization')
+  return {
+    authorizedBy: asString(authorization['authorizedBy'], 'authorization.authorizedBy'),
+    authorizedOn: asString(authorization['authorizedOn'], 'authorization.authorizedOn'),
+  }
+}
+
 export function toIssueCommand(body: unknown): IssuePrescriptionCommand {
   const payload = asRecord(body, 'body')
   const items = payload['items']
   if (!Array.isArray(items) || items.length === 0) {
     throw new MalformedRequestError('items must be a non-empty array')
   }
+  const authorization = toAuthorization(payload['authorization'])
   return {
     patientId: asString(payload['patientId'], 'patientId'),
     prescribedBy: asString(payload['prescribedBy'], 'prescribedBy'),
     issuedOn: asString(payload['issuedOn'], 'issuedOn'),
     items: items.map(toItem),
+    ...(authorization === undefined ? {} : { authorization }),
   }
 }
 

@@ -40,6 +40,8 @@ comparação de custo de mudança passa a medir também a tradução.
 | Licença para controlados | `controlledLicense` | Atributo do `Practitioner` exigido por R4. |
 | Renovação | `renewal` | Reemissão de uma prescrição dentro da janela de validade (R6). |
 | Janela de validade | `validityWindowDays` | Por quantos dias a prescrição pode ser renovada. |
+| Autorização de segundo prescritor | `SecondPrescriberAuthorization` | Quem autorizou (`authorizedBy`) e quando (`authorizedOn`). Exigida por R7. **Entrou com a mudança #1.** |
+| Limiar do segundo prescritor | `secondPrescriberAuthorizationAboveDays` | Acima de quantos dias um medicamento controlado exige segundo prescritor (R7). Dado do seed, hoje 30. |
 | Dispensação | `Dispensation` | **Está no glossário e fora do código.** Ver abaixo. |
 
 ### O par `Prescritor` / `prescriber` / `Practitioner`
@@ -73,8 +75,11 @@ procurá-la.
 
 ## As regras
 
-Os seis códigos de erro, em inglês, exatamente como aparecem em
-`fixtures/conformance.json` e nas duas implementações.
+Os sete códigos de erro, em inglês, exatamente como aparecem em
+`fixtures/conformance.json` e nas duas implementações. **R1 a R6 são do
+baseline; R7 entrou com a mudança #1** (`docs/mudanca-planejada.md`), e esse
+registro importa: o leitor tem direito de saber quais regras as duas
+arquiteturas já conheciam quando foram escritas.
 
 | Id | Regra | Código |
 |---|---|---|
@@ -84,6 +89,7 @@ Os seis códigos de erro, em inglês, exatamente como aparecem em
 | R4 | Medicamento controlado exige prescritor com licença para controlados | `CONTROLLED_LICENSE_REQUIRED` |
 | R5 | `amount × frequencyPerDay` acima do `maxDailyDose` do medicamento | `DAILY_DOSE_EXCEEDED` |
 | R6 | Renovação só dentro da janela de validade e só se nenhum item for controlado | `RENEWAL_WINDOW_EXPIRED` |
+| R7 | Medicamento controlado com `durationDays` acima do limiar exige autorização de um **segundo** prescritor | `SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED` |
 
 **Fronteiras, ditas por extenso porque "acima" e "até" são onde se erra:**
 
@@ -93,6 +99,33 @@ Os seis códigos de erro, em inglês, exatamente como aparecem em
   limite, **aceita**.
 - R6 recusa quando a data de renovação é **posterior** a
   `issuedOn + validityWindowDays`. No último dia da janela, **aceita**.
+- R7 recusa quando `durationDays > secondPrescriberAuthorizationAboveDays` **e**
+  o medicamento é controlado. Exatamente no limiar — 30 dias —, **aceita**;
+  31 dias exige. "Ultrapassa 30" é `> 30`, nunca `>= 30`.
+
+**R7, por extenso, porque ela tem três cláusulas e não uma:**
+
+1. **Só medicamento controlado.** Metformina por 180 dias não exige segundo
+   prescritor, por mais longa que seja a duração.
+2. **Só acima do limiar.** Clonazepam por 30 dias exatos não exige.
+3. **Quem autoriza não pode ser quem prescreve.** Uma autorização dada pelo
+   próprio prescritor existe e não vale: o código devolvido é o mesmo de não
+   haver autorização nenhuma, com `detail` diferente. Um oitavo código para
+   esse caso seria uma recusa que `docs/mudanca-planejada.md` não pede.
+
+**O que R7 NÃO exige, dito porque a ausência parece descuido e não é:** o
+segundo prescritor **não** precisa ter licença para controlados. O texto da
+mudança pede "o `practitionerId` de quem autoriza e a data da autorização", e
+nada além disso. Acrescentar a licença seria inventar requisito depois de o
+envelope ter sido aberto — exatamente a classe de erro que este repositório
+existe para medir. A `authorizedOn` também é **guardada e não comparada com
+nada**, pelo mesmo motivo: nenhuma janela de validade foi pedida para ela.
+
+**`med-clonazepam-2` existe por causa de R7.** É o primeiro medicamento
+controlado do seed cuja `maxDurationDays` passa de 30. Sem ele, nenhum caso
+capaz de exercitar R7 poderia existir: a morfina tem `maxDurationDays: 30`, e
+qualquer duração acima disso violaria R3 antes de R7 — e a tabela de
+conformidade exige que cada recusa dispare exatamente uma regra.
 
 **Datas são parâmetro, nunca relógio.** `issuedOn` e `renewedOn` entram no
 comando como string `YYYY-MM-DD`. Nenhuma das duas implementações chama

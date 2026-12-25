@@ -16,6 +16,7 @@ import { Medication, type MedicationId } from '../entities/medication.ts'
 import { Patient, type PatientId } from '../entities/patient.ts'
 import { Practitioner, type PractitionerId } from '../entities/practitioner.ts'
 import type { Prescription, PrescriptionId } from '../entities/prescription.ts'
+import { SecondPrescriberPolicy } from '../entities/second-prescriber-policy.ts'
 import { UnknownReferenceError } from './errors.ts'
 import { IssuePrescriptionUseCase } from './issue-prescription.ts'
 import type { DrugInteractionRepository } from './ports/drug-interaction-repository.ts'
@@ -113,6 +114,7 @@ function buildUseCase(): {
       new DrugInteractionIndex([new DrugInteraction('aspirin', 'warfarin', 'severe')], 'severe'),
     ),
     prescriptions,
+    new SecondPrescriberPolicy(30),
   )
   return { useCase, prescriptions }
 }

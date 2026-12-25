@@ -20,7 +20,11 @@ import { InvariantViolation } from '../domain/errors/invariant-violation.ts'
 import { PrescriptionRejected } from '../domain/errors/prescription-rejected.ts'
 import { ActiveIngredientId, PatientId } from '../domain/model/identifiers.ts'
 import { UnknownReference } from '../application/unknown-reference.ts'
-import { presentFailure, presentIssuedPrescription } from './prescription-presenter.ts'
+import {
+  presentAuthorization,
+  presentFailure,
+  presentIssuedPrescription,
+} from './prescription-presenter.ts'
 
 function statusAndBodyOf(error: unknown): { status: number; body: unknown } {
   try {
@@ -43,11 +47,25 @@ describe('presenting a failure as HTTP', () => {
     expect(body).toMatchObject({ outcome: 'rejected', code: 'ALLERGY_CONFLICT' })
   })
 
-  it('turns an unknown reference into 404 and never into one of the six codes', () => {
+  it('turns an unknown reference into 404 and never into one of the seven codes', () => {
     const { status, body } = statusAndBodyOf(UnknownReference.patient('pat-nobody'))
     expect(status).toBe(404)
     expect(body).toMatchObject({ outcome: 'unknownReference', kind: 'patient' })
     expect(JSON.stringify(body)).not.toMatch(/ALLERGY_CONFLICT|DRUG_INTERACTION/)
+  })
+
+  it('turns an unknown PRESCRIPTION into 404, which is the rota nova of change #1', () => {
+    const { status, body } = statusAndBodyOf(UnknownReference.prescription('presc-9999'))
+    expect(status).toBe(404)
+    expect(body).toMatchObject({ outcome: 'unknownReference', kind: 'prescription' })
+  })
+
+  it('carries the new domain code across the edge without translating it', () => {
+    const { status, body } = statusAndBodyOf(
+      PrescriptionRejected.secondPrescriberAuthorizationRequired('no second prescriber'),
+    )
+    expect(status).toBe(422)
+    expect(body).toMatchObject({ code: 'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED' })
   })
 
   it('turns a malformed request into 400, including a blank identifier', () => {
@@ -67,6 +85,29 @@ describe('presenting a failure as HTTP', () => {
   it('lets anything else through untouched', () => {
     const defect = new TypeError('cannot read properties of undefined')
     expect(() => presentFailure(defect)).toThrow(defect)
+  })
+})
+
+describe('presenting the authorization of a prescription', () => {
+  it('carries who authorized it and when', () => {
+    expect(
+      presentAuthorization({
+        prescriptionId: 'presc-0001',
+        authorization: { authorizedBy: 'prac-souza', authorizedOn: '2026-03-01' },
+      }),
+    ).toEqual({
+      prescriptionId: 'presc-0001',
+      authorization: { authorizedBy: 'prac-souza', authorizedOn: '2026-03-01' },
+    })
+  })
+
+  it('answers null for a prescription nobody authorized, and that is not a 404', () => {
+    // "Não há autorização" é uma resposta sobre um recurso que EXISTE. Um
+    // 404 aqui deixaria o cliente sem como distinguir isso de "a prescrição
+    // não existe" — que é o 404 legítimo, testado acima.
+    expect(
+      presentAuthorization({ prescriptionId: 'presc-0002', authorization: null }),
+    ).toEqual({ prescriptionId: 'presc-0002', authorization: null })
   })
 })
 

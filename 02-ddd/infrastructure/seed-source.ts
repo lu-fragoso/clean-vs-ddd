@@ -25,10 +25,15 @@ import { Medication } from '../domain/model/medication.ts'
 import { Patient } from '../domain/model/patient.ts'
 import { Practitioner } from '../domain/model/practitioner.ts'
 import { RenewalPolicy } from '../domain/model/renewal-policy.ts'
+import { SecondPrescriberPolicy } from '../domain/model/second-prescriber-policy.ts'
 import type { InteractionSeverity } from '../domain/model/drug-interaction.ts'
 
 interface RawSeed {
-  readonly policy: { readonly renewalValidityWindowDays: number }
+  readonly policy: {
+    readonly renewalValidityWindowDays: number
+    /** O limiar de R7, acrescentado pela mudança #1. */
+    readonly secondPrescriberAuthorizationAboveDays: number
+  }
   readonly medications: ReadonlyArray<{
     readonly id: string
     readonly name: string
@@ -69,6 +74,7 @@ export class SeedSource {
     readonly medications: ReadonlyMap<string, Medication>,
     readonly interactions: DrugInteractionCatalogue,
     readonly renewalPolicy: RenewalPolicy,
+    readonly secondPrescriberPolicy: SecondPrescriberPolicy,
   ) {}
 
   /**
@@ -136,6 +142,7 @@ export class SeedSource {
       medications,
       interactions,
       RenewalPolicy.ofDays(raw.policy.renewalValidityWindowDays),
+      SecondPrescriberPolicy.aboveDays(raw.policy.secondPrescriberAuthorizationAboveDays),
     )
   }
 }

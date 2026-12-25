@@ -7,6 +7,7 @@ import { Patient, type PatientId } from '../entities/patient.ts'
 import { Practitioner, type PractitionerId } from '../entities/practitioner.ts'
 import type { Prescription, PrescriptionId } from '../entities/prescription.ts'
 import { RenewalPolicy } from '../entities/renewal-policy.ts'
+import { SecondPrescriberPolicy } from '../entities/second-prescriber-policy.ts'
 import type { DrugInteractionRepository } from './ports/drug-interaction-repository.ts'
 import type { IdentifierGenerator } from './ports/identifier-generator.ts'
 import type { MedicationRepository } from './ports/medication-repository.ts'
@@ -95,6 +96,7 @@ function buildUseCase(): {
     new NoInteractionRepository(),
     prescriptions,
     new RenewalPolicy(30),
+    new SecondPrescriberPolicy(30),
   )
   return { useCase, prescriptions }
 }

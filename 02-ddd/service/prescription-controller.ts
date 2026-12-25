@@ -11,7 +11,8 @@
 // `design:paramtypes` aqui funcionaria — este arquivo já é a borda e já importa
 // o Nest —, mas tornaria o controller dependente da emissão de metadata do
 // decorator, e o repositório prefere a ligação escrita à ligação inferida.
-import { Body, Controller, Inject, Post } from '@nestjs/common'
+import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common'
+import type { FindPrescriptionAuthorizationService } from '../application/find-prescription-authorization-service.ts'
 import type { IssuePrescriptionService } from '../application/issue-prescription-service.ts'
 import type { RenewPrescriptionService } from '../application/renew-prescription-service.ts'
 import type {
@@ -19,11 +20,17 @@ import type {
   RenewPrescriptionCommand,
 } from '../application/prescription-commands.ts'
 import {
+  presentAuthorization,
   presentFailure,
   presentIssuedPrescription,
+  type PrescriptionAuthorizationResource,
   type PrescriptionResource,
 } from './prescription-presenter.ts'
-import { ISSUE_PRESCRIPTION_SERVICE, RENEW_PRESCRIPTION_SERVICE } from './tokens.ts'
+import {
+  FIND_PRESCRIPTION_AUTHORIZATION_SERVICE,
+  ISSUE_PRESCRIPTION_SERVICE,
+  RENEW_PRESCRIPTION_SERVICE,
+} from './tokens.ts'
 
 @Controller('prescriptions')
 export class PrescriptionController {
@@ -32,6 +39,8 @@ export class PrescriptionController {
     private readonly issuing: IssuePrescriptionService,
     @Inject(RENEW_PRESCRIPTION_SERVICE)
     private readonly renewing: RenewPrescriptionService,
+    @Inject(FIND_PRESCRIPTION_AUTHORIZATION_SERVICE)
+    private readonly findingAuthorization: FindPrescriptionAuthorizationService,
   ) {}
 
   @Post()
@@ -47,6 +56,18 @@ export class PrescriptionController {
   async renew(@Body() command: RenewPrescriptionCommand): Promise<PrescriptionResource> {
     try {
       return presentIssuedPrescription(await this.renewing.execute(command))
+    } catch (error) {
+      return presentFailure(error)
+    }
+  }
+
+  /** A ROTA NOVA DA MUDANÇA #1: a autorização guardada com uma prescrição. */
+  @Get(':prescriptionId/authorization')
+  async authorization(
+    @Param('prescriptionId') prescriptionId: string,
+  ): Promise<PrescriptionAuthorizationResource> {
+    try {
+      return presentAuthorization(await this.findingAuthorization.execute(prescriptionId))
     } catch (error) {
       return presentFailure(error)
     }

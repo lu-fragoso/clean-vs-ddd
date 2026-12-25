@@ -4,6 +4,7 @@ import type { Medication } from './medication.ts'
 import type { Patient } from './patient.ts'
 import type { Practitioner } from './practitioner.ts'
 import type { PrescriptionDate } from './prescription-date.ts'
+import type { SecondPrescriberAuthorization } from './second-prescriber-authorization.ts'
 
 export type PrescriptionId = string
 
@@ -28,6 +29,14 @@ export class PrescriptionItem {
  * Quem conhece as duas abordagens vai reconhecer aqui o ponto em que elas
  * divergem de verdade; `docs/linguagem-ubiqua.md` mapeia as camadas das duas, e
  * `medicao/results.json` é onde a diferença vira número em vez de adjetivo.
+ *
+ * A MUDANÇA #1 ACRESCENTOU `authorization`, e ela entra como parâmetro OPCIONAL
+ * com padrão `null`. A escolha está declarada porque ela tem consequência
+ * medida: um sexto parâmetro obrigatório obrigaria a editar todos os pontos de
+ * construção, inclusive os dos testes, e o replay da suíte da `baseline`
+ * passaria a acusar quebras que falam da assinatura escolhida aqui e não da
+ * arquitetura. Opcional é também a leitura correta do domínio — a imensa
+ * maioria das prescrições não tem segundo prescritor.
  */
 export class Prescription {
   constructor(
@@ -36,6 +45,8 @@ export class Prescription {
     readonly prescriber: Practitioner,
     readonly issuedOn: PrescriptionDate,
     readonly items: readonly PrescriptionItem[],
+    /** O dado novo da mudança #1. `null` quando ninguém autorizou. */
+    readonly authorization: SecondPrescriberAuthorization | null = null,
   ) {}
 
   /** Os princípios ativos do conjunto, na ordem dos itens. É a entrada de R2. */

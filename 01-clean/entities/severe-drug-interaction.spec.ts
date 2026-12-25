@@ -27,6 +27,7 @@ import { Practitioner } from './practitioner.ts'
 import { Prescription, PrescriptionItem } from './prescription.ts'
 import { PrescriptionDate } from './prescription-date.ts'
 import { PrescriptionRules } from './prescription-rules.ts'
+import { SecondPrescriberPolicy } from './second-prescriber-policy.ts'
 
 describe('severe drug interaction', () => {
   it('rejects two items of the same prescription whose ingredients interact severely', () => {
@@ -42,6 +43,7 @@ describe('severe drug interaction', () => {
     const aspirin = new Medication('med-aspirin-100', 'AAS 100 mg', 'aspirin', false, 300, 'mg', 180)
     const rules = new PrescriptionRules(
       new DrugInteractionIndex([new DrugInteraction('aspirin', 'warfarin', 'severe')], 'severe'),
+      new SecondPrescriberPolicy(30),
     )
     const prescription = new Prescription(
       'presc-0001',
@@ -70,6 +72,7 @@ describe('severe drug interaction', () => {
     )
     const rules = new PrescriptionRules(
       new DrugInteractionIndex([new DrugInteraction('aspirin', 'ibuprofen', 'moderate')], 'severe'),
+      new SecondPrescriberPolicy(30),
     )
     const prescription = new Prescription(
       'presc-0002',
@@ -89,6 +92,7 @@ describe('severe drug interaction', () => {
     const aspirin = new Medication('med-aspirin-100', 'AAS 100 mg', 'aspirin', false, 300, 'mg', 180)
     const rules = new PrescriptionRules(
       new DrugInteractionIndex([new DrugInteraction('aspirin', 'aspirin', 'severe')], 'severe'),
+      new SecondPrescriberPolicy(30),
     )
     const prescription = new Prescription(
       'presc-0003',

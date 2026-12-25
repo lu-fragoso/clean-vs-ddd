@@ -19,11 +19,27 @@ export interface PrescriptionItemCommand {
   readonly dosage: DosageCommand
 }
 
+/**
+ * A autorização de um segundo prescritor como ela chega da borda: tipos
+ * primitivos, com a data em `YYYY-MM-DD`. Vira
+ * `SecondPrescriberAuthorization` no assembler, nunca antes.
+ */
+export interface SecondPrescriberAuthorizationCommand {
+  readonly authorizedBy: string
+  readonly authorizedOn: string
+}
+
 export interface IssuePrescriptionCommand {
   readonly patientId: string
   readonly prescribedBy: string
   readonly issuedOn: string
   readonly items: readonly PrescriptionItemCommand[]
+  /**
+   * O dado novo da MUDANÇA #1. Opcional porque a imensa maioria das
+   * prescrições não tem segundo prescritor: só medicamento controlado acima
+   * do limiar de duração exige um.
+   */
+  readonly authorization?: SecondPrescriberAuthorizationCommand
 }
 
 export interface RenewPrescriptionCommand {
@@ -45,4 +61,21 @@ export interface PrescriptionIssued {
   readonly itemCount: number
   /** Preenchido só numa renovação: a prescrição que deu origem a esta. */
   readonly renewedFrom: string | null
+}
+
+/**
+ * O que a rota de leitura da mudança #1 devolve: a autorização guardada com
+ * uma prescrição, em tipos primitivos.
+ *
+ * Primitivos e não o objeto de valor, pelo mesmo motivo de sempre: deixar
+ * `SecondPrescriberAuthorization` atravessar a fronteira faria a borda conhecer
+ * o formato interno do modelo.
+ */
+export interface PrescriptionAuthorization {
+  readonly prescriptionId: string
+  /** `null` quando a prescrição existe e ninguém a autorizou. */
+  readonly authorization: {
+    readonly authorizedBy: string
+    readonly authorizedOn: string
+  } | null
 }

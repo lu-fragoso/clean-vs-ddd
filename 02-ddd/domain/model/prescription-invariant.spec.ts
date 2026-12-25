@@ -37,6 +37,7 @@ import { Prescription } from './prescription.ts'
 import type { PrescriptionItem } from './prescription-item.ts'
 import { PrescriptionDate } from './prescription-date.ts'
 import { SevereInteractionPolicy } from '../services/severe-interaction-policy.ts'
+import { SecondPrescriberPolicy } from './second-prescriber-policy.ts'
 
 const amoxicillin = Medication.register({
   id: MedicationId.of('med-amoxicillin-500'),
@@ -100,6 +101,7 @@ function contextFor(patient: Patient, prescriber: Practitioner): PrescribingCont
     prescriber,
     medications: [amoxicillin, morphine, metformin],
     interactions: SevereInteractionPolicy.over(DrugInteractionCatalogue.of([])),
+    secondPrescriber: SecondPrescriberPolicy.aboveDays(30),
   })
 }
 

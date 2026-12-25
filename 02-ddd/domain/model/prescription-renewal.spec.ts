@@ -28,6 +28,7 @@ import { Prescription } from './prescription.ts'
 import { PrescriptionDate } from './prescription-date.ts'
 import { RenewalPolicy } from './renewal-policy.ts'
 import { SevereInteractionPolicy } from '../services/severe-interaction-policy.ts'
+import { SecondPrescriberPolicy } from './second-prescriber-policy.ts'
 
 const metformin = Medication.register({
   id: MedicationId.of('med-metformin-850'),
@@ -63,6 +64,7 @@ const context = PrescribingContext.of({
   }),
   medications: [metformin, morphine],
   interactions: SevereInteractionPolicy.over(DrugInteractionCatalogue.of([])),
+  secondPrescriber: SecondPrescriberPolicy.aboveDays(30),
 })
 
 /** A janela do seed: `policy.renewalValidityWindowDays`, hoje 30 dias. */

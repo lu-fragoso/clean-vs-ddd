@@ -19,7 +19,10 @@ import { HttpException, HttpStatus } from '@nestjs/common'
 import { InvariantViolation } from '../domain/errors/invariant-violation.ts'
 import { PrescriptionRejected } from '../domain/errors/prescription-rejected.ts'
 import { UnknownReference } from '../application/unknown-reference.ts'
-import type { PrescriptionIssued } from '../application/prescription-commands.ts'
+import type {
+  PrescriptionAuthorization,
+  PrescriptionIssued,
+} from '../application/prescription-commands.ts'
 
 export interface PrescriptionResource {
   readonly prescriptionId: string
@@ -28,12 +31,38 @@ export interface PrescriptionResource {
   readonly renewedFrom: string | null
 }
 
+export interface PrescriptionAuthorizationResource {
+  readonly prescriptionId: string
+  readonly authorization: {
+    readonly authorizedBy: string
+    readonly authorizedOn: string
+  } | null
+}
+
 export function presentIssuedPrescription(issued: PrescriptionIssued): PrescriptionResource {
   return {
     prescriptionId: issued.prescriptionId,
     issuedOn: issued.issuedOn,
     itemCount: issued.itemCount,
     renewedFrom: issued.renewedFrom,
+  }
+}
+
+/**
+ * O recurso da ROTA NOVA da mudança #1.
+ *
+ * `authorization: null` com status 200 quando a prescrição existe e ninguém a
+ * autorizou — e NÃO 404. "Não há autorização" é uma resposta sobre um
+ * recurso que existe; 404 é sobre um recurso que não existe, e confundir os
+ * dois deixaria o cliente sem como distinguir "prescrição inexistente" de
+ * "prescrição sem segundo prescritor".
+ */
+export function presentAuthorization(
+  authorization: PrescriptionAuthorization,
+): PrescriptionAuthorizationResource {
+  return {
+    prescriptionId: authorization.prescriptionId,
+    authorization: authorization.authorization,
   }
 }
 

@@ -32,22 +32,57 @@ export function architecturesExist(repositoryRoot: string): Precondition {
   }
 }
 
-/** A tag a partir da qual toda medição é calculada existe? */
-export function baselineTagExists(repositoryRoot: string, tag = 'baseline'): Precondition {
+/** Uma ref resolve para um commit neste clone? */
+function refResolves(repositoryRoot: string, ref: string): boolean {
   try {
-    execFileSync('git', ['-C', repositoryRoot, 'rev-parse', '--verify', `${tag}^{commit}`], {
+    execFileSync('git', ['-C', repositoryRoot, 'rev-parse', '--verify', `${ref}^{commit}`], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     })
-    return SATISFIED
+    return true
   } catch {
-    return {
-      satisfied: false,
-      reason:
-        `the \`${tag}\` tag does not resolve. Every measurement is computed from it, and a ` +
-        'shallow clone without tags produces a wrong number in silence rather than an error. ' +
-        'The tag is created at the end of Task 3; in CI, check out with fetch-depth: 0 and fetch-tags: true.',
-    }
+    return false
+  }
+}
+
+/**
+ * A tag a partir da qual toda medição é calculada existe?
+ *
+ * ELA VOLTOU A SER PRÉ-CONDIÇÃO DO `yarn medir` NA TASK 4, e o registro
+ * importa porque o afrouxamento anterior foi declarado: na Task 3 esta
+ * checagem ficou de fora porque a tag `baseline` só nascia no fim daquela
+ * task, depois de o `results.json` existir, e exigi-la teria tornado
+ * `yarn medir` impossível de rodar exatamente na task que o ligou. Nenhum dos
+ * três blocos de lá olhava para um diff. `change.open` olha, e por isso a
+ * pré-condição voltou junto com ele.
+ */
+export function baselineTagExists(repositoryRoot: string, tag = 'baseline'): Precondition {
+  if (refResolves(repositoryRoot, tag)) return SATISFIED
+  return {
+    satisfied: false,
+    reason:
+      `the \`${tag}\` tag does not resolve. Every measurement is computed from it, and a ` +
+      'shallow clone without tags produces a wrong number in silence rather than an error. ' +
+      'The tag is created at the end of Task 3; in CI, check out with fetch-depth: 0 and fetch-tags: true.',
+  }
+}
+
+/**
+ * Uma tag de ponta de medição — `measure/change-1/clean` e companhia — existe?
+ *
+ * Mesma razão da anterior e um modo de falha próprio: sem a tag de ponta, o
+ * `git diff` não falha — ele morre com uma mensagem sobre ref desconhecida
+ * que, num script menos cuidadoso, viraria contagem zero. Zero arquivo tocado
+ * é um resultado plausível de se ler e completamente errado.
+ */
+export function measurementTagExists(repositoryRoot: string, tag: string): Precondition {
+  if (refResolves(repositoryRoot, tag)) return SATISFIED
+  return {
+    satisfied: false,
+    reason:
+      `the \`${tag}\` tag does not resolve. It is a measurement endpoint listed in ` +
+      'medicao/pontos.json, and without it the change diff would be computed against nothing. ' +
+      'Create it on the commit that finishes that side, or check out with fetch-tags: true.',
   }
 }
 

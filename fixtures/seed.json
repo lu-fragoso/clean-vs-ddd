@@ -12,12 +12,22 @@
     "leem este arquivo e constroem dele o que a sua arquitetura mandar.",
     "",
     "Nenhuma data aqui é lida de relógio. `issuedOn` e `renewedOn` entram nos",
-    "comandos como parâmetro, em `fixtures/conformance.json`."
+    "comandos como parâmetro, em `fixtures/conformance.json`.",
+    "",
+    "MUDANÇA #1 (Task 4), registrada aqui porque ela acrescenta DADO e não só",
+    "código: `policy.secondPrescriberAuthorizationAboveDays` é o limiar de R7, e",
+    "`med-clonazepam-2` é o primeiro medicamento controlado cuja duração máxima",
+    "passa de 30 dias. Ele existe por necessidade de medição, não de enfeite:",
+    "sem ele NENHUM caso capaz de exercitar R7 poderia existir, porque a",
+    "`med-morphine-10` tem `maxDurationDays: 30` e qualquer duração acima disso",
+    "violaria R3 antes de R7 — e a tabela exige que cada recusa dispare",
+    "exatamente uma regra."
   ],
 
   "policy": {
     "renewalValidityWindowDays": 30,
-    "rejectingInteractionSeverity": "severe"
+    "rejectingInteractionSeverity": "severe",
+    "secondPrescriberAuthorizationAboveDays": 30
   },
 
   "activeIngredients": [
@@ -26,7 +36,8 @@
     { "id": "aspirin", "name": "Ácido acetilsalicílico" },
     { "id": "morphine", "name": "Morfina" },
     { "id": "metformin", "name": "Metformina" },
-    { "id": "ibuprofen", "name": "Ibuprofeno" }
+    { "id": "ibuprofen", "name": "Ibuprofeno" },
+    { "id": "clonazepam", "name": "Clonazepam" }
   ],
 
   "medications": [
@@ -83,6 +94,15 @@
       "maxDailyDose": 1200,
       "unit": "mg",
       "maxDurationDays": 15
+    },
+    {
+      "id": "med-clonazepam-2",
+      "name": "Clonazepam 2 mg",
+      "activeIngredient": "clonazepam",
+      "controlled": true,
+      "maxDailyDose": 6,
+      "unit": "mg",
+      "maxDurationDays": 90
     }
   ],
 

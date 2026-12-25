@@ -26,11 +26,27 @@ export interface PrescriptionItemInput {
   readonly dosage: DosageInput
 }
 
+/**
+ * A autorização de um segundo prescritor, como ela chega da borda: tipos
+ * primitivos, com a data em `YYYY-MM-DD`. Vira
+ * `SecondPrescriberAuthorization` no assembler, nunca antes.
+ */
+export interface SecondPrescriberAuthorizationInput {
+  readonly authorizedBy: PractitionerId
+  readonly authorizedOn: string
+}
+
 export interface IssuePrescriptionCommand {
   readonly patientId: PatientId
   readonly prescribedBy: PractitionerId
   readonly issuedOn: string
   readonly items: readonly PrescriptionItemInput[]
+  /**
+   * O dado novo da mudança #1. Ausente na imensa maioria das prescrições, e
+   * por isso opcional: só medicamento controlado acima do limiar de duração
+   * precisa dele.
+   */
+  readonly authorization?: SecondPrescriberAuthorizationInput
 }
 
 export interface RenewPrescriptionCommand {

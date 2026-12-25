@@ -15,6 +15,7 @@ import { Practitioner } from './practitioner.ts'
 import { Prescription, PrescriptionItem } from './prescription.ts'
 import { PrescriptionDate } from './prescription-date.ts'
 import { PrescriptionRules } from './prescription-rules.ts'
+import { SecondPrescriberPolicy } from './second-prescriber-policy.ts'
 
 const AMOXICILLIN = new Medication(
   'med-amoxicillin-500',
@@ -49,8 +50,15 @@ const UNLICENSED = new Practitioner(
   false,
 )
 
-/** Sem interações: estes testes são sobre as regras de item, não sobre R2. */
-const rules = new PrescriptionRules(new DrugInteractionIndex([], 'severe'))
+/**
+ * Sem interações: estes testes são sobre as regras de item, não sobre R2. A
+ * política de R7 entra com o limiar do seed, 30 dias; nenhum caso deste arquivo
+ * a dispara, e ela está aqui porque `PrescriptionRules` passou a exigi-la.
+ */
+const rules = new PrescriptionRules(
+  new DrugInteractionIndex([], 'severe'),
+  new SecondPrescriberPolicy(30),
+)
 
 function prescriptionOf(
   patient: Patient,

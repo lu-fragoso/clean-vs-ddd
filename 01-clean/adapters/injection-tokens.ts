@@ -17,3 +17,7 @@
  */
 export const ISSUE_PRESCRIPTION_USE_CASE = 'ISSUE_PRESCRIPTION_USE_CASE'
 export const RENEW_PRESCRIPTION_USE_CASE = 'RENEW_PRESCRIPTION_USE_CASE'
+// A mudança #1 trouxe a rota de leitura da autorização, e com ela o terceiro
+// caso de uso que o controller precisa conhecer.
+export const FIND_PRESCRIPTION_AUTHORIZATION_USE_CASE =
+  'FIND_PRESCRIPTION_AUTHORIZATION_USE_CASE'

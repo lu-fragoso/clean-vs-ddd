@@ -8,7 +8,9 @@ import {
   HTTP_BAD_REQUEST,
   HTTP_CREATED,
   HTTP_NOT_FOUND,
+  HTTP_OK,
   HTTP_UNPROCESSABLE,
+  presentAuthorization,
   presentMalformedRequest,
   presentOutcome,
   presentUnknownReference,
@@ -51,6 +53,36 @@ describe('reading an issue request', () => {
         items: [{ medicationId: 'med-metformin-850', dosage: { amount: 'lots' } }],
       }),
     ).toThrow(/items\[0\]\.dosage\.amount/)
+  })
+})
+
+describe('reading the authorization of an issue request', () => {
+  it('leaves the command without the key when the body carries no authorization', () => {
+    // `authorization: undefined` e ausência de `authorization` têm de ser a
+    // mesma coisa para o caso de uso. A asserção é sobre as CHAVES do objeto,
+    // porque `toEqual` ignora chaves com valor `undefined` e deixaria passar.
+    expect(Object.keys(toIssueCommand(VALID_BODY))).not.toContain('authorization')
+  })
+
+  it('carries a well-formed authorization through unchanged', () => {
+    const authorization = { authorizedBy: 'prac-souza', authorizedOn: '2026-03-01' }
+
+    expect(toIssueCommand({ ...VALID_BODY, authorization }).authorization).toEqual(authorization)
+  })
+
+  it('refuses an authorization that is present and incomplete', () => {
+    // Quem mandou a chave quis autorizar. Tratar `authorization: {}` como
+    // "sem autorização" faria um erro de digitação virar uma recusa de R7 — a
+    // resposta errada pelo motivo errado.
+    expect(() => toIssueCommand({ ...VALID_BODY, authorization: {} })).toThrow(
+      /authorization\.authorizedBy/,
+    )
+    expect(() =>
+      toIssueCommand({ ...VALID_BODY, authorization: { authorizedBy: 'prac-souza' } }),
+    ).toThrow(/authorization\.authorizedOn/)
+    expect(() => toIssueCommand({ ...VALID_BODY, authorization: 'prac-souza' })).toThrow(
+      MalformedRequestError,
+    )
   })
 })
 
@@ -102,6 +134,39 @@ describe('presenting an outcome', () => {
       code: 'DRUG_INTERACTION',
       detail: 'aspirin and warfarin have a severe interaction',
     })
+  })
+
+  it('answers 200 with the authorization, and 200 with null when there is none', () => {
+    // 200 e não 404 para a prescrição sem autorização: o recurso existe. 404
+    // continua sendo sobre a prescrição que não existe, e confundir os dois
+    // deixaria o cliente sem como distinguir os dois casos.
+    const authorized = presentAuthorization({
+      prescriptionId: 'presc-0001',
+      authorization: { authorizedBy: 'prac-souza', authorizedOn: '2026-03-01' },
+    })
+    const unauthorized = presentAuthorization({
+      prescriptionId: 'presc-0002',
+      authorization: null,
+    })
+
+    expect(authorized.status).toBe(HTTP_OK)
+    expect(authorized.body).toEqual({
+      prescriptionId: 'presc-0001',
+      authorization: { authorizedBy: 'prac-souza', authorizedOn: '2026-03-01' },
+    })
+    expect(unauthorized.status).toBe(HTTP_OK)
+    expect(unauthorized.body).toEqual({ prescriptionId: 'presc-0002', authorization: null })
+  })
+
+  it('carries the new domain code across the edge without translating it', () => {
+    const payload = presentOutcome({
+      outcome: 'rejected',
+      code: 'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED',
+      detail: 'med-clonazepam-2 is controlled and was prescribed for 45 days',
+    })
+
+    expect(payload.status).toBe(HTTP_UNPROCESSABLE)
+    expect(payload.body).toMatchObject({ code: 'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED' })
   })
 
   it('separates the malformed body from the unknown reference', () => {

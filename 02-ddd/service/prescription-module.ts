@@ -18,6 +18,7 @@
 // sobe contêiner nenhum — que é precisamente o que a métrica de isolamento do
 // domínio mede.
 import { Module } from '@nestjs/common'
+import { FindPrescriptionAuthorizationService } from '../application/find-prescription-authorization-service.ts'
 import { IssuePrescriptionService } from '../application/issue-prescription-service.ts'
 import { PrescribingContextAssembler } from '../application/prescribing-context-assembler.ts'
 import { RenewPrescriptionService } from '../application/renew-prescription-service.ts'
@@ -32,6 +33,7 @@ import { SeedSource } from '../infrastructure/seed-source.ts'
 import { PrescriptionController } from './prescription-controller.ts'
 import {
   DRUG_INTERACTION_REPOSITORY,
+  FIND_PRESCRIPTION_AUTHORIZATION_SERVICE,
   ISSUE_PRESCRIPTION_SERVICE,
   MEDICATION_REPOSITORY,
   PATIENT_REPOSITORY,
@@ -40,6 +42,7 @@ import {
   PRESCRIPTION_REPOSITORY,
   RENEWAL_POLICY,
   RENEW_PRESCRIPTION_SERVICE,
+  SECOND_PRESCRIBER_POLICY,
   SEED_SOURCE,
 } from './tokens.ts'
 import type { DrugInteractionRepository } from '../domain/repositories/drug-interaction-repository.ts'
@@ -48,6 +51,7 @@ import type { PatientRepository } from '../domain/repositories/patient-repositor
 import type { PractitionerRepository } from '../domain/repositories/practitioner-repository.ts'
 import type { PrescriptionRepository } from '../domain/repositories/prescription-repository.ts'
 import type { RenewalPolicy } from '../domain/model/renewal-policy.ts'
+import type { SecondPrescriberPolicy } from '../domain/model/second-prescriber-policy.ts'
 
 @Module({
   controllers: [PrescriptionController],
@@ -56,6 +60,13 @@ import type { RenewalPolicy } from '../domain/model/renewal-policy.ts'
     {
       provide: RENEWAL_POLICY,
       useFactory: (seed: SeedSource): RenewalPolicy => seed.renewalPolicy,
+      inject: [SEED_SOURCE],
+    },
+    {
+      // O limiar de R7, da mudança #1. Dado do seed, como a janela de
+      // renovação: quem o lê é a infraestrutura, quem o aplica é o domínio.
+      provide: SECOND_PRESCRIBER_POLICY,
+      useFactory: (seed: SeedSource): SecondPrescriberPolicy => seed.secondPrescriberPolicy,
       inject: [SEED_SOURCE],
     },
     {
@@ -94,14 +105,28 @@ import type { RenewalPolicy } from '../domain/model/renewal-policy.ts'
         practitioners: PractitionerRepository,
         medications: MedicationRepository,
         interactions: DrugInteractionRepository,
+        secondPrescriber: SecondPrescriberPolicy,
       ): PrescribingContextAssembler =>
-        new PrescribingContextAssembler(patients, practitioners, medications, interactions),
+        new PrescribingContextAssembler(
+          patients,
+          practitioners,
+          medications,
+          interactions,
+          secondPrescriber,
+        ),
       inject: [
         PATIENT_REPOSITORY,
         PRACTITIONER_REPOSITORY,
         MEDICATION_REPOSITORY,
         DRUG_INTERACTION_REPOSITORY,
+        SECOND_PRESCRIBER_POLICY,
       ],
+    },
+    {
+      provide: FIND_PRESCRIPTION_AUTHORIZATION_SERVICE,
+      useFactory: (prescriptions: PrescriptionRepository): FindPrescriptionAuthorizationService =>
+        new FindPrescriptionAuthorizationService(prescriptions),
+      inject: [PRESCRIPTION_REPOSITORY],
     },
     {
       provide: ISSUE_PRESCRIPTION_SERVICE,

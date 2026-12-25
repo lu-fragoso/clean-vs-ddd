@@ -1,11 +1,17 @@
-import { Body, Controller, Inject, Post, Res } from '@nestjs/common'
+import { Body, Controller, Get, Inject, Param, Post, Res } from '@nestjs/common'
 import { UnknownReferenceError } from '../../usecases/errors.ts'
+import { FindPrescriptionAuthorizationUseCase } from '../../usecases/find-prescription-authorization.ts'
 import { IssuePrescriptionUseCase } from '../../usecases/issue-prescription.ts'
 import type { PrescriptionOutcome } from '../../usecases/outcome.ts'
 import { RenewPrescriptionUseCase } from '../../usecases/renew-prescription.ts'
-import { ISSUE_PRESCRIPTION_USE_CASE, RENEW_PRESCRIPTION_USE_CASE } from '../injection-tokens.ts'
+import {
+  FIND_PRESCRIPTION_AUTHORIZATION_USE_CASE,
+  ISSUE_PRESCRIPTION_USE_CASE,
+  RENEW_PRESCRIPTION_USE_CASE,
+} from '../injection-tokens.ts'
 import type { HttpResponder } from './http-responder.ts'
 import {
+  presentAuthorization,
   presentMalformedRequest,
   presentOutcome,
   presentUnknownReference,
@@ -33,6 +39,8 @@ export class PrescriptionController {
     private readonly issuePrescription: IssuePrescriptionUseCase,
     @Inject(RENEW_PRESCRIPTION_USE_CASE)
     private readonly renewPrescription: RenewPrescriptionUseCase,
+    @Inject(FIND_PRESCRIPTION_AUTHORIZATION_USE_CASE)
+    private readonly findAuthorization: FindPrescriptionAuthorizationUseCase,
   ) {}
 
   @Post()
@@ -43,6 +51,30 @@ export class PrescriptionController {
   @Post('renewals')
   async renew(@Body() body: unknown, @Res() response: HttpResponder): Promise<void> {
     await this.respond(response, async () => this.renewPrescription.execute(toRenewCommand(body)))
+  }
+
+  /**
+   * A ROTA NOVA DA MUDANÇA #1: lê a autorização guardada com uma prescrição.
+   *
+   * Ela não passa por `respond`, que é específico de desfecho de emissão: uma
+   * leitura não produz `PrescriptionOutcome` e forçá-la nesse molde faria a
+   * borda engrossar — que é exatamente o que a §6.7 do spec proíbe. O
+   * tratamento de `UnknownReferenceError` é o mesmo, e é o único que esta rota
+   * pode produzir.
+   */
+  @Get(':prescriptionId/authorization')
+  async authorization(
+    @Param('prescriptionId') prescriptionId: string,
+    @Res() response: HttpResponder,
+  ): Promise<void> {
+    let payload: HttpPayload
+    try {
+      payload = presentAuthorization(await this.findAuthorization.execute(prescriptionId))
+    } catch (error) {
+      if (!(error instanceof UnknownReferenceError)) throw error
+      payload = presentUnknownReference(error.message)
+    }
+    response.status(payload.status).json(payload.body)
   }
 
   private async respond(

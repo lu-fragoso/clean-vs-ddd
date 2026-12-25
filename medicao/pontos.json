@@ -9,23 +9,23 @@
     "`frameworkModulesInClosure` e `collaboratorDoublesRequired` são contados.",
     "",
     "OS DOIS LADOS TÊM DE EXERCITAR A MESMA REGRA, e essa regra é R2. Ela é a",
-    "única das seis que é sobre o CONJUNTO de itens e não sobre um item",
-    "isolado — a invariante que justifica a fronteira do agregado, e onde as",
-    "duas abordagens mais divergem sobre onde a regra mora. Medir isolamento",
+    "única das seis do baseline que é sobre o CONJUNTO de itens e não sobre um",
+    "item isolado — a invariante que justifica a fronteira do agregado, e onde",
+    "as duas abordagens mais divergem sobre onde a regra mora. Medir isolamento",
     "com cada lado exercitando uma regra diferente compararia duas coisas",
     "distintas e chamaria o resultado de comparação; `expectedCode` é o que um",
     "guarda do medidor confere para impedir isso.",
-    "",
-    "ESTADO: só o lado Clean está preenchido. `isolation.ddd` entra na Task 3,",
-    "junto com o guarda que compara os dois `expectedCode`. As tags de ponta de",
-    "cada medição (`measure/change-1/clean` e companhia) entram aqui a partir",
-    "da Task 4, quando passam a existir.",
     "",
     "ESTADO NA TASK 3: os dois lados estão preenchidos, e",
     "`assertBothSidesExerciseTheSameRule`, em `medicao/metrics/isolation.ts`,",
     "é o guarda que exige `rule` e `expectedCode` iguais entre eles — com",
     "falha construída em `medicao/medicao.spec.ts`, porque um guarda sem falha",
-    "construída é decoração."
+    "construída é decoração.",
+    "",
+    "ESTADO NA TASK 4: entrou o bloco `change.open`, com as tags de ponta da",
+    "mudança #1 e, mais importante, com os PATHSPECS por arquitetura. Ver",
+    "`pathspecNote` dentro do bloco: eles são o que impede o lado implementado",
+    "por último de aparecer com o custo dos dois somado."
   ],
 
   "isolation": {
@@ -38,6 +38,87 @@
       "specFile": "02-ddd/domain/model/severe-drug-interaction.spec.ts",
       "rule": "R2",
       "expectedCode": "DRUG_INTERACTION"
+    }
+  },
+
+  "change": {
+    "open": {
+      "whatThisIs": [
+        "A mudança #1, da §6.2 do spec: medicamento controlado passa a exigir",
+        "autorização de um segundo prescritor quando a duração ultrapassa 30",
+        "dias. R7, código SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED.",
+        "",
+        "ELA É A MUDANÇA DE CALIBRAÇÃO e está CONTAMINADA POR DESENHO: o texto",
+        "dela está publicado no README deste repositório desde o primeiro",
+        "commit, está na §6.2 do spec e está no plano de implementação. As duas",
+        "arquiteturas foram escritas por quem a conhecia. Os números dela",
+        "validam o instrumento; a conclusão do repositório se apoia na mudança",
+        "#2, sorteada na Task 6."
+      ],
+
+      "contaminated": true,
+      "from": "baseline",
+      "implementationOrder": ["clean", "ddd"],
+      "implementationOrderNote": [
+        "Clean primeiro, DDD depois. A mudança #2 inverte, para que a vantagem",
+        "de ser o segundo — já tendo pensado o problema uma vez — não caia",
+        "sempre do mesmo lado."
+      ],
+
+      "architectures": {
+        "clean": {
+          "to": "measure/change-1/clean",
+          "pathspec": ["01-clean", "conformance/adapters/clean.ts"]
+        },
+        "ddd": {
+          "to": "measure/change-1/ddd",
+          "pathspec": ["02-ddd", "conformance/adapters/ddd.ts"]
+        }
+      },
+
+      "pathspecNote": [
+        "POR QUE O DIFF É RESTRITO POR CAMINHO, e esta é a decisão de medição",
+        "mais consequente da Task 4.",
+        "",
+        "As duas tags de ponta são SEQUENCIAIS: `measure/change-1/ddd` é",
+        "descendente de `measure/change-1/clean` e contém também o trabalho do",
+        "lado Clean. Um `git diff baseline..measure/change-1/ddd` sem restrição",
+        "atribuiria ao DDD o custo dos dois lados somado, e o número falaria da",
+        "ordem de implementação em vez da arquitetura.",
+        "",
+        "O custo disso, declarado: arquivo compartilhado não entra em lado",
+        "nenhum. `fixtures/seed.json`, `fixtures/conformance.json`,",
+        "`conformance/runner.ts` e o glossário foram mexidos pela mudança e são",
+        "de ninguém. Eles vão medidos à parte, no bloco `shared`, e o leitor",
+        "soma se quiser — o que ele não pode é encontrá-los escondidos dentro",
+        "de um dos dois."
+      ],
+
+      "sharedPathspec": [
+        ".",
+        ":(exclude)01-clean",
+        ":(exclude)02-ddd",
+        ":(exclude)conformance/adapters/clean.ts",
+        ":(exclude)conformance/adapters/ddd.ts"
+      ],
+
+      "replayAgainst": "measure/change-1/ddd",
+      "replayAgainstNote": [
+        "UM REPLAY SÓ, CONTRA A PONTA FINAL, e não um por tag.",
+        "",
+        "Na tag do lado Clean a tabela de conformidade ainda está com os 13",
+        "casos do baseline e o lado DDD ainda não absorveu R7. Reaplicar a",
+        "suíte antiga ali mediria uma árvore pela metade: as falhas que",
+        "apareceriam seriam de um lado que ainda não tinha sido implementado, e",
+        "não do custo de absorver a mudança.",
+        "",
+        "Contra a ponta final, as duas arquiteturas estão verdes nos 18 casos e",
+        "a suíte do `baseline` encontra exatamente o que a mudança deixou para",
+        "trás. As falhas são então classificadas POR ARQUITETURA, com as da",
+        "outra arquitetura fora da conta de cada lado — ver",
+        "`classifyReplayFailuresForArchitecture` em",
+        "`medicao/metrics/replay.ts`."
+      ]
     }
   }
 }

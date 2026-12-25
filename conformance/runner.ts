@@ -35,11 +35,26 @@ export interface ConformanceItem {
   readonly dosage: ConformanceDosage
 }
 
+/**
+ * A autorização de um segundo prescritor, acrescentada pela MUDANÇA #1
+ * (Task 4). Ela entra no contrato comum porque R7 é uma regra do domínio que
+ * as duas arquiteturas têm de cumprir igual — e porque sem ela a tabela não
+ * teria como descrever o caso "aceito COM autorização".
+ *
+ * `authorizedOn` é parâmetro, como `issuedOn` e `renewedOn`. Nenhum relógio.
+ */
+export interface ConformanceAuthorization {
+  readonly authorizedBy: string
+  readonly authorizedOn: string
+}
+
 export interface ConformancePrescription {
   readonly patientId: string
   readonly prescribedBy: string
   readonly issuedOn: string
   readonly items: readonly ConformanceItem[]
+  /** Ausente quando ninguém autorizou — o caso da imensa maioria. */
+  readonly authorization?: ConformanceAuthorization
 }
 
 export interface IssuePrescriptionConformanceCommand extends ConformancePrescription {

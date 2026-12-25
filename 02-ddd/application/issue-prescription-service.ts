@@ -32,6 +32,11 @@ export class IssuePrescriptionService {
         id: await this.prescriptions.nextIdentity(),
         issuedOn: assembled.issuedOn,
         lines: assembled.lines,
+        // A chave só aparece quando o comando a trouxe. R7 dispara dentro do
+        // agregado, nunca aqui: este serviço monta, delega e persiste.
+        ...(assembled.authorization === null
+          ? {}
+          : { authorization: assembled.authorization }),
       },
       assembled.context,
     )

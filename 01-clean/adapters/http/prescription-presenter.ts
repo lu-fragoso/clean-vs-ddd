@@ -1,3 +1,4 @@
+import type { PrescriptionAuthorizationView } from '../../usecases/find-prescription-authorization.ts'
 import type { PrescriptionOutcome } from '../../usecases/outcome.ts'
 
 /**
@@ -10,6 +11,7 @@ import type { PrescriptionOutcome } from '../../usecases/outcome.ts'
  * malformado, que o caso de uso nunca chega a ver.
  */
 export const HTTP_CREATED = 201
+export const HTTP_OK = 200
 export const HTTP_BAD_REQUEST = 400
 export const HTTP_NOT_FOUND = 404
 export const HTTP_UNPROCESSABLE = 422
@@ -34,6 +36,22 @@ export function presentOutcome(outcome: PrescriptionOutcome): HttpPayload {
   return {
     status: HTTP_UNPROCESSABLE,
     body: { outcome: 'rejected', code: outcome.code, detail: outcome.detail },
+  }
+}
+
+/**
+ * A rota de leitura da mudança #1.
+ *
+ * 200 com `authorization: null` quando a prescrição existe e ninguém a
+ * autorizou — e NÃO 404. "Não há autorização" é uma resposta sobre um
+ * recurso que existe; 404 é sobre um recurso que não existe, e confundir os
+ * dois faria o cliente não conseguir distinguir "prescrição inexistente" de
+ * "prescrição sem segundo prescritor".
+ */
+export function presentAuthorization(view: PrescriptionAuthorizationView): HttpPayload {
+  return {
+    status: HTTP_OK,
+    body: { prescriptionId: view.prescriptionId, authorization: view.authorization },
   }
 }
 

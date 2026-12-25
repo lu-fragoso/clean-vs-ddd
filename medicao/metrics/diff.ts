@@ -40,6 +40,20 @@ export interface DiffOptions {
   readonly to: string
   /** Quando verdadeiro, acrescenta `-w`: o par `addedIgnoringWhitespace`. */
   readonly ignoreWhitespace?: boolean
+  /**
+   * Caminhos a que o diff fica restrito, depois do `--`.
+   *
+   * ELE EXISTE POR UMA RAZÃO DE MÉTODO E NÃO DE CONVENIÊNCIA. As duas
+   * arquiteturas vivem no mesmo repositório e as tags de ponta de uma mudança
+   * são sequenciais: a tag do segundo lado contém também o trabalho do
+   * primeiro. Sem restrição de caminho, o lado que fosse implementado por
+   * último apareceria com o custo dos dois somado, e o número falaria da
+   * ordem de implementação em vez da arquitetura.
+   *
+   * Aceita a sintaxe mágica do git, inclusive `:(exclude)`, que é como o
+   * bloco `shared` conta o que não pertence a lado nenhum.
+   */
+  readonly pathspec?: readonly string[]
 }
 
 /**
@@ -51,6 +65,7 @@ export interface DiffOptions {
  * foi passada" de "a flag foi passada e ignorada".
  */
 export function buildNumstatArguments(options: DiffOptions): readonly string[] {
+  const pathspec = options.pathspec ?? []
   return [
     'diff',
     '--numstat',
@@ -60,6 +75,10 @@ export function buildNumstatArguments(options: DiffOptions): readonly string[] {
     ...(options.ignoreWhitespace === true ? ['-w'] : []),
     options.from,
     options.to,
+    // O `--` só aparece quando há pathspec. Com ele e sem caminho nenhum, o
+    // git diffa a árvore inteira do mesmo jeito — mas um argumento que não
+    // muda nada é um argumento que alguém vai supor que faz alguma coisa.
+    ...(pathspec.length === 0 ? [] : ['--', ...pathspec]),
   ]
 }
 
@@ -113,6 +132,19 @@ export function parseNumstat(raw: string): readonly DiffEntry[] {
   // Globs e saídas de ferramenta não têm ordem garantida; tudo que vira
   // contagem ou artefato versionado é ordenado antes.
   return [...entries].sort((left, right) => left.path.localeCompare(right.path))
+}
+
+/**
+ * Resolve um nome de ref para o SHA do commit.
+ *
+ * O medidor GRAVA esse SHA no `results.json` de propósito: mover uma tag
+ * depois de medir passa a quebrar o guarda do CI em vez de mudar um número em
+ * silêncio. É a mesma razão de o plano proibir rebase depois de criar as tags.
+ */
+export function resolveRef(repository: string, ref: string): string {
+  return execFileSync('git', ['-C', repository, 'rev-parse', `${ref}^{commit}`], {
+    encoding: 'utf8',
+  }).trim()
 }
 
 /** Roda o `git diff --numstat` com os pinos e devolve as entradas ordenadas. */
