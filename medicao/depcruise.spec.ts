@@ -31,13 +31,17 @@ const REPOSITORY_ROOT = process.cwd()
  *
  * Pino literal e não derivado: o conjunto de regras é o contrato arquitetural
  * deste repositório, e acrescentar ou remover uma é um ato deliberado que tem
- * de aparecer num diff de teste. A Task 3 acrescenta as quatro do DDD aqui.
+ * de aparecer num diff de teste. As quatro do DDD entraram na Task 3.
  */
 const DECLARED_RULES = [
   'clean-adapters-inward',
   'clean-entities-are-pure',
   'clean-no-framework-inside',
   'clean-usecases-inward',
+  'ddd-application-boundaries',
+  'ddd-domain-is-ignorant',
+  'ddd-no-orm-in-domain',
+  'ddd-service-is-the-edge',
   'no-cross-architecture',
   'no-orphan-layers',
   'nothing-imports-conformance',
@@ -61,7 +65,16 @@ const EXPECTED_FIXTURE_OUTCOME: Readonly<Record<string, { modules: number; viola
     'clean-no-framework-inside': { modules: 2, violations: 1 },
     // Duas violações: o mesmo arquivo alcança `adapters/` e `infrastructure/`.
     'clean-usecases-inward': { modules: 3, violations: 2 },
-    'no-cross-architecture': { modules: 2, violations: 1 },
+    // Duas violações: o mesmo arquivo alcança `service/` e `infrastructure/`.
+    'ddd-application-boundaries': { modules: 3, violations: 2 },
+    // Duas violações: um arquivo para cada metade da regra — olhar para a
+    // camada de aplicação e importar um pacote de node_modules.
+    'ddd-domain-is-ignorant': { modules: 4, violations: 2 },
+    'ddd-no-orm-in-domain': { modules: 2, violations: 1 },
+    'ddd-service-is-the-edge': { modules: 2, violations: 1 },
+    // Duas violações desde a Task 3: um sentido cada. Antes dela só existia
+    // clean → ddd, e uma regra provada num sentido só é meia regra provada.
+    'no-cross-architecture': { modules: 4, violations: 2 },
     'no-orphan-layers': { modules: 2, violations: 1 },
     'nothing-imports-conformance': { modules: 2, violations: 1 },
   }
@@ -93,7 +106,10 @@ describe('negative fixture coverage', () => {
 
   it('counts the same number of rules and of fixtures', () => {
     expect(fixtures).toHaveLength(DECLARED_RULES.length)
-    expect(declaredRuleNames(REPOSITORY_ROOT)).toHaveLength(7)
+    // Pino literal: 4 do Clean + 4 do DDD + 3 transversais. Uma regra a mais
+    // sem fixture, ou uma regra a menos, quebra aqui pelo número antes de
+    // quebrar pelo nome.
+    expect(declaredRuleNames(REPOSITORY_ROOT)).toHaveLength(11)
   })
 })
 
@@ -145,6 +161,18 @@ describe('the cross-architecture rule uses its back-reference', () => {
     ])
     expect(violatedRuleNames(outcomes.get('no-orphan-layers') ?? { modules: [], violations: [] })).toEqual([
       'no-orphan-layers',
+    ])
+  })
+
+  it('fires in both directions, not only clean -> ddd', () => {
+    // Uma regra provada num sentido só é meia regra provada. A fixture carrega
+    // os dois imports desde a Task 3, e a asserção é sobre a ORIGEM de cada
+    // violação porque é ela que distingue os dois sentidos — "houve duas
+    // violações" passaria verde com dois imports no mesmo sentido.
+    const violations = outcomes.get('no-cross-architecture')?.violations ?? []
+    expect(violations.map((violation) => `${violation.from} -> ${violation.to}`)).toEqual([
+      '01-clean/infrastructure/wiring.ts -> 02-ddd/infrastructure/wiring.ts',
+      '02-ddd/service/wiring.ts -> 01-clean/entities/leaf.ts',
     ])
   })
 })

@@ -130,6 +130,106 @@ module.exports = {
     },
 
     // ---------------------------------------------------------------------
+    // 02-ddd — o domínio é IGNORANTE de persistência e de infraestrutura.
+    //
+    // As quatro regras abaixo nasceram antes de `02-ddd/` ter um arquivo, pelo
+    // mesmo motivo que as do Clean: a regra que nasce primeiro governa.
+    //
+    // A DIREÇÃO AQUI NÃO É A MESMA DO CLEAN, e isso é a arquitetura falando e
+    // não um descuido. No Clean os anéis são concêntricos e `infrastructure/`
+    // é o anel de fora. Na arquitetura em camadas de Evans — que é a que o
+    // material do Módulo 2 · Unidade 2 ensina e a que o `linguagem-ubiqua.md`
+    // mapeia —, a infraestrutura é a camada de APOIO: as de cima podem usá-la,
+    // e ela não pode conhecer nenhuma delas. Por isso a regra se chama
+    // `ddd-service-is-the-edge` e proíbe `infrastructure/` → `service/`, e não
+    // o contrário. A ordem efetiva é:
+    //
+    //     domain/  ←  application/  ←  infrastructure/  ←  service/  ←  main.ts
+    //
+    // e é ela que põe o módulo do Nest em `service/`: o módulo precisa
+    // conhecer o controller, os serviços de aplicação e os repositórios
+    // concretos ao mesmo tempo, e `service/` é a única camada autorizada a
+    // conhecer os três.
+    // ---------------------------------------------------------------------
+    {
+      // O modelo não conhece NADA: nem outra camada, nem pacote de
+      // `node_modules`. É a "ignorância de persistência" que o DDD nomeia,
+      // escrita como condição verificável em vez de intenção.
+      //
+      // `dependencyTypesNot: ['core']` e não uma lista de nomes de pacote,
+      // pelo mesmo motivo do lado Clean: uma lista proíbe o que o autor
+      // lembrou de escrever.
+      name: 'ddd-domain-is-ignorant',
+      comment:
+        'domain/ may import other domain files and node: builtins, and nothing else — ' +
+        'not application/, not service/, not infrastructure/, no package from node_modules. ' +
+        'A model that knows how it is stored has stopped being persistence-ignorant.',
+      severity: 'error',
+      from: { path: '^02-ddd/domain/', pathNot: '\\.spec\\.ts$' },
+      to: {
+        pathNot: '^02-ddd/domain/',
+        dependencyTypesNot: ['core'],
+      },
+    },
+    {
+      // Os serviços de aplicação orquestram o modelo e dependem das interfaces
+      // de repositório que moram no DOMÍNIO. Eles podem olhar para dentro e
+      // nunca para fora: um serviço de aplicação que conhece o repositório
+      // concreto perdeu a razão de a interface existir.
+      name: 'ddd-application-boundaries',
+      comment:
+        'application/ may look inward at domain/ and must not reach outward to service/ or infrastructure/. ' +
+        'The repository interfaces it depends on live in the domain; the implementations are injected by token.',
+      severity: 'error',
+      from: { path: '^02-ddd/application/', pathNot: '\\.spec\\.ts$' },
+      to: { path: ['^02-ddd/(service|infrastructure)/', '^02-ddd/main\\.ts$'] },
+    },
+    {
+      // `service/` é a BORDA — o nome que o material da disciplina dá à camada
+      // de entrada. A infraestrutura é camada de apoio e não pode alcançá-la:
+      // um repositório que conhece o controller amarra a persistência ao
+      // protocolo pelo qual ela foi pedida.
+      //
+      // `main.ts` entra no alvo pelo mesmo motivo do lado Clean, e NÃO entra
+      // na origem: ele é a raiz de composição, e é dele que o Nest sobe o
+      // módulo que mora em `service/`.
+      name: 'ddd-service-is-the-edge',
+      comment:
+        'infrastructure/ is a supporting layer and must not reach up to service/. ' +
+        'A repository that knows the controller ties persistence to the protocol that asked for it.',
+      severity: 'error',
+      from: { path: '^02-ddd/infrastructure/', pathNot: '\\.spec\\.ts$' },
+      to: { path: ['^02-ddd/service/', '^02-ddd/main\\.ts$'] },
+    },
+    {
+      // O nome vem da tabela do plano e o ALCANCE é `domain/` + `application/`,
+      // dito aqui por extenso porque nome e alcance têm de ser conferíveis um
+      // contra o outro.
+      //
+      // Para `domain/` esta regra é redundante com `ddd-domain-is-ignorant` —
+      // e para `application/` não é: a camada de aplicação pode importar um
+      // pacote qualquer (uma biblioteca de datas, por exemplo) e é justamente
+      // onde um `@Injectable()` entraria sem ninguém notar. Fechar só o
+      // `domain/` deixaria o buraco aberto exatamente onde ele costuma abrir.
+      //
+      // As duas formas do alvo existem porque o especificador pode ou não
+      // resolver — ver a nota gêmea em `clean-no-framework-inside`.
+      name: 'ddd-no-orm-in-domain',
+      comment:
+        'domain/ and application/ must not import pg or @nestjs/*. ' +
+        'An ORM decorator on an entity is persistence annotation inside the model, which is the ' +
+        'violation DDD names; a Nest decorator on an application service is the same mistake one layer out.',
+      severity: 'error',
+      from: { path: '^02-ddd/(domain|application)/', pathNot: '\\.spec\\.ts$' },
+      to: {
+        path: [
+          '(^|/)node_modules/(@nestjs|pg)(/|$)',
+          '^(@nestjs|pg)(/|$)',
+        ],
+      },
+    },
+
+    // ---------------------------------------------------------------------
     // Regras transversais — valem para as duas arquiteturas.
     // ---------------------------------------------------------------------
     {
