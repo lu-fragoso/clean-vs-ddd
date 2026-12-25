@@ -197,11 +197,53 @@
       ]
     },
     {
+      "source": "02-ddd/infrastructure/configuration.ts",
+      "dependencies": []
+    },
+    {
       "source": "02-ddd/infrastructure/in-memory-prescription-repository.ts",
       "dependencies": [
         "02-ddd/domain/model/identifiers.ts",
         "02-ddd/domain/model/prescription.ts",
         "02-ddd/domain/repositories/prescription-repository.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/postgres/apply-schema.ts",
+      "dependencies": [
+        "fs",
+        "node_modules/pg",
+        "path"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/postgres/pool.ts",
+      "dependencies": [
+        "02-ddd/infrastructure/configuration.ts",
+        "node_modules/pg"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/postgres/postgres-prescription-repository.ts",
+      "dependencies": [
+        "02-ddd/domain/model/dosage.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/prescribed-medication.ts",
+        "02-ddd/domain/model/prescription-date.ts",
+        "02-ddd/domain/model/prescription-item.ts",
+        "02-ddd/domain/model/prescription.ts",
+        "02-ddd/domain/repositories/prescription-repository.ts",
+        "node_modules/pg"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/prescription-repository-factory.ts",
+      "dependencies": [
+        "02-ddd/domain/repositories/prescription-repository.ts",
+        "02-ddd/infrastructure/configuration.ts",
+        "02-ddd/infrastructure/in-memory-prescription-repository.ts",
+        "02-ddd/infrastructure/postgres/pool.ts",
+        "02-ddd/infrastructure/postgres/postgres-prescription-repository.ts"
       ]
     },
     {
@@ -236,6 +278,9 @@
     {
       "source": "02-ddd/main.ts",
       "dependencies": [
+        "02-ddd/infrastructure/configuration.ts",
+        "02-ddd/infrastructure/postgres/apply-schema.ts",
+        "02-ddd/infrastructure/postgres/pool.ts",
         "02-ddd/service/prescription-module.ts",
         "node_modules/@nestjs/core",
         "node_modules/reflect-metadata"
@@ -264,7 +309,7 @@
         "02-ddd/domain/repositories/patient-repository.ts",
         "02-ddd/domain/repositories/practitioner-repository.ts",
         "02-ddd/domain/repositories/prescription-repository.ts",
-        "02-ddd/infrastructure/in-memory-prescription-repository.ts",
+        "02-ddd/infrastructure/prescription-repository-factory.ts",
         "02-ddd/infrastructure/seed-source.ts",
         "02-ddd/infrastructure/seeded-repositories.ts",
         "02-ddd/service/prescription-controller.ts",
@@ -296,6 +341,10 @@
     },
     {
       "source": "node_modules/@nestjs/core",
+      "dependencies": []
+    },
+    {
+      "source": "node_modules/pg",
       "dependencies": []
     },
     {

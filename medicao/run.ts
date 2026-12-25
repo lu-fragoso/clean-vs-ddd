@@ -26,10 +26,15 @@
 // volta a ser pré-condição na Task 4, junto com `change.open`, que é o
 // primeiro bloco calculado por diff — e `medicao/preconditions.ts` continua
 // lá, intacto e testado, para isso.
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { architecturesExist, requireAll } from './preconditions.ts'
+import {
+  architecturesExist,
+  baselineTagExists,
+  measurementTagExists,
+  requireAll,
+} from './preconditions.ts'
 import {
   cruiseEntry,
   declaredRuleNames,
@@ -48,11 +53,35 @@ import {
   measureIsolation,
 } from './metrics/isolation.ts'
 import { measureSeams } from './metrics/seams.ts'
+import { measureInfraSwapSide, type InfraSwapPoint } from './metrics/infra-swap.ts'
+import { resolveRef } from './metrics/diff.ts'
 
 const repositoryRoot = process.cwd()
 const ARCHITECTURES: readonly Architecture[] = ['clean', 'ddd']
 
-requireAll([architecturesExist(repositoryRoot)], 'yarn medir')
+interface MeasurementPointsFile {
+  readonly infraSwap: InfraSwapPoint
+}
+
+const infraSwapPoint = (
+  JSON.parse(
+    readFileSync(join(repositoryRoot, 'medicao', 'pontos.json'), 'utf8'),
+  ) as MeasurementPointsFile
+).infraSwap
+
+requireAll(
+  [
+    architecturesExist(repositoryRoot),
+    baselineTagExists(repositoryRoot, infraSwapPoint.from),
+    ...ARCHITECTURES.map((architecture) =>
+      measurementTagExists(
+        repositoryRoot,
+        infraSwapPoint.architectures[architecture]?.to ?? '<missing in pontos.json>',
+      ),
+    ),
+  ],
+  'yarn medir',
+)
 
 /** Os arquivos rastreados sob uma arquitetura, ordenados. */
 function trackedFilesOf(root: string): readonly string[] {
@@ -116,15 +145,75 @@ for (const architecture of ARCHITECTURES) {
   baselineSeams[architecture] = measureSeams(repositoryRoot, architecture)
 }
 
+// ---------------------------------------------------------------------------
+// infraSwap — a troca de infraestrutura.
+//
+// A RESSALVA ESTÁ NO BLOCO, e ela foi escrita antes de o número existir: zero
+// em `outsideInfraFilesChanged` é confirmação e não descoberta. Ver
+// `medicao/metrics/infra-swap.ts` e `medicao/pontos.json`.
+// ---------------------------------------------------------------------------
+
+const infraSwap: Record<string, unknown> = {
+  whatThisIs: infraSwapPoint.whatThisIs,
+  driver: 'pg',
+  orm: null,
+  ormNote: [
+    'SEM ORM, DE PROPÓSITO, e a escolha muda o resultado desta medição em',
+    'relação a quem escolhesse TypeORM. Um ORM com decorator na entidade poria',
+    'anotação de persistência dentro do domínio, que é a violação de',
+    'ignorância de persistência que o DDD nomeia e que',
+    '`ddd-no-orm-in-domain` já proibia antes de existir uma linha de',
+    '`02-ddd/domain/`. O driver cru evita isso nos dois lados igualmente. O',
+    'leitor tem direito de saber que esta foi uma escolha e não um dado.',
+  ],
+  from: {
+    ref: infraSwapPoint.from,
+    commit: resolveRef(repositoryRoot, infraSwapPoint.from),
+  },
+  implementationOrder: infraSwapPoint.implementationOrder,
+  portsSwapped: ['PrescriptionRepository'],
+  portsSwappedNote: [
+    'A ÚNICA PORTA QUE ESCREVE é a de prescrição, e é a única trocada. As de',
+    'paciente, medicamento, prescritor e interação continuam lendo',
+    '`fixtures/seed.json` em memória nos DOIS lados: elas são dado de',
+    'referência — o controle metodológico compartilhado —, e trocá-las por',
+    'tabelas faria as duas implementações divergirem do seed sem acrescentar',
+    'nada à comparação.',
+    '',
+    'O lado Clean trocou também o `IdentifierGenerator`, que é porta separada',
+    'ali e parte do repositório no lado DDD (`nextIdentity`). Isso é',
+    'diferença de MODELAGEM e aparece como um arquivo a mais de um lado; não',
+    'é trabalho a mais.',
+  ],
+}
+
+for (const architecture of ARCHITECTURES) {
+  const point = infraSwapPoint.architectures[architecture]
+  if (point === undefined) throw new Error(`no infra swap point for ${architecture}`)
+  infraSwap[architecture] = measureInfraSwapSide(
+    repositoryRoot,
+    infraSwapPoint.from,
+    architecture,
+    point,
+  )
+}
+
 const results = {
   notes: [
     'O ARTEFATO VERSIONADO deste repositório. Gerado por `yarn medir`, guardado',
     'no CI por `git diff --exit-code`. Nenhum número do README, do',
     '`medicao/README.md` ou do ADR pode existir sem campo correspondente aqui.',
     '',
-    'ESTADO: Task 3. Os três blocos que não dependem de diff entre tags estão',
-    'preenchidos. `change.open` entra na Task 4, `infraSwap` na Task 5, e',
-    '`change.sealed`, `draw` e `seamsUsedOnlyByTheDrawnChange` na Task 6.',
+    'ESTADO NESTE BRANCH: `measure/infra-swap`, saído da tag `baseline` e não',
+    'da `main`. `isolation`, `dependencyRule` e `baselineSeams` descrevem a',
+    'árvore deste branch; `infraSwap` mede a troca de persistência contra a',
+    '`baseline`. `change.open` NÃO aparece aqui de propósito: ele é da `main`,',
+    'e as três medições saem do mesmo ponto justamente para não se',
+    'contaminarem. Os dois blocos se encontram no merge.',
+    '',
+    'A RESSALVA DO `infraSwap`, escrita antes de o número existir:',
+    '`outsideInfraFilesChanged = 0` é confirmação de que a arquitetura tem',
+    'porta de repositório, não descoberta. O bloco traz a ressalva inteira.',
     '',
     'CONTAGEM DE CAMADAS E DE REGRAS ENTRE ARQUITETURAS É COMPARÁVEL COMO',
     'CONTAGEM E NÃO COMO SEMÂNTICA. A camada `entities` do Clean e a camada',
@@ -146,6 +235,7 @@ const results = {
   isolation,
   dependencyRule,
   baselineSeams,
+  infraSwap,
 }
 
 // Chaves na ordem de inserção, duas casas de indentação e uma quebra final: o

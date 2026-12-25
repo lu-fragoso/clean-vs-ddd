@@ -39,5 +39,102 @@
       "rule": "R2",
       "expectedCode": "DRUG_INTERACTION"
     }
+  },
+
+  "infraSwap": {
+    "whatThisIs": [
+      "A TROCA DE INFRAESTRUTURA: as duas arquiteturas ganham uma segunda",
+      "implementação da porta de repositório, em Postgres, com o driver `pg`",
+      "CRU e sem ORM. A escolha do driver cru está declarada no",
+      "`medicao/README.md` com o motivo: um ORM com decorator na entidade poria",
+      "anotação de persistência dentro do domínio, que é exatamente a violação",
+      "de ignorância de persistência que o DDD nomeia.",
+      "",
+      "A RESSALVA FOI ESCRITA ANTES DE O NÚMERO EXISTIR, e está no plano:",
+      "`outsideInfraFilesChanged = 0` nos dois lados é ESPERADO e NÃO É",
+      "DESCOBERTA — é só a confirmação de que as duas foram construídas com",
+      "porta de repositório, porque as duas mandam isso. Os números que",
+      "carregam informação são `infraFilesAdded` e `mappingLines`, onde se",
+      "espera que o DDD pague mais. Se eles disserem o contrário do esperado,",
+      "publica-se o contrário."
+    ],
+
+    "from": "baseline",
+    "implementationOrder": ["clean", "ddd"],
+
+    "architectures": {
+      "clean": {
+        "to": "measure/infra-swap/clean",
+        "pathspec": ["01-clean"],
+        "infrastructureLayer": "infrastructure",
+        "compositionRootFile": "01-clean/infrastructure/clean.module.ts",
+        "compositionRootLayer": "infrastructure",
+        "mappingFiles": [
+          "01-clean/infrastructure/postgres/postgres-prescription-repository.ts"
+        ],
+        "schemaFiles": ["01-clean/infrastructure/postgres/schema.sql"]
+      },
+      "ddd": {
+        "to": "measure/infra-swap/ddd",
+        "pathspec": ["02-ddd"],
+        "infrastructureLayer": "infrastructure",
+        "compositionRootFile": "02-ddd/service/prescription-module.ts",
+        "compositionRootLayer": "service",
+        "mappingFiles": [
+          "02-ddd/infrastructure/postgres/postgres-prescription-repository.ts"
+        ],
+        "schemaFiles": ["02-ddd/infrastructure/postgres/schema.sql"]
+      }
+    },
+
+    "pathspecNote": [
+      "O diff de cada lado é restrito à raiz daquela arquitetura, pela mesma",
+      "razão da mudança #1: as duas tags de ponta são SEQUENCIAIS, e sem",
+      "restrição de caminho o lado implementado por último apareceria com o",
+      "custo dos dois somado.",
+      "",
+      "Aqui não há bloco `shared`, e isso é uma diferença real em relação à",
+      "mudança #1: a troca de infraestrutura não mexeu em `fixtures/`, em",
+      "`conformance/` nem no glossário. O `docker-compose.yml` e o `Dockerfile`",
+      "são da task e de nenhuma das duas arquiteturas; eles ficam fora da conta",
+      "de propósito, e estão nomeados aqui para que a ausência deles no número",
+      "seja uma escolha visível e não um esquecimento."
+    ],
+
+    "mappingFilesNote": [
+      "QUAIS ARQUIVOS CONTAM COMO MAPEAMENTO é uma escolha do autor, e por isso",
+      "ela é DADO VERSIONADO aqui em vez de string enterrada num script: quem",
+      "discordar discorda de uma lista, não de uma frase.",
+      "",
+      "O critério: o arquivo que traduz LINHA DE BANCO para MODELO e de volta.",
+      "Nos dois lados é um arquivo só, a implementação do repositório de",
+      "prescrição. Não entram o pool, o aplicador de esquema, a configuração",
+      "nem a fábrica de seleção — eles são encanamento, praticamente iguais nos",
+      "dois lados, e incluí-los faria `mappingLines` medir o encanamento junto.",
+      "Eles continuam contados em `infraFilesAdded` e em `lines.added`, que é",
+      "onde o custo total aparece.",
+      "",
+      "`mappingLines` exclui linha em branco e linha de comentário: este",
+      "repositório comenta muito, e contar comentário faria a métrica falar da",
+      "prosa do autor. `mappingLinesIncludingComments` sai ao lado para que o",
+      "leitor meça o tamanho do filtro em vez de confiar nele."
+    ],
+
+    "compositionRootNote": [
+      "`compositionRootLayer` é publicado porque ele é a explicação estrutural",
+      "de um dos números, e sem ele o número vira acusação sem objeto.",
+      "",
+      "No `01-clean` a composição mora em `infrastructure/`, o anel de fora. No",
+      "`02-ddd` ela mora em `service/`, a borda — e isso não é descuido: na",
+      "arquitetura em camadas de Evans a infraestrutura é camada de APOIO, e a",
+      "regra `ddd-service-is-the-edge` proíbe `infrastructure/` de conhecer",
+      "`service/`. O módulo precisa conhecer o controller, os serviços de",
+      "aplicação e os repositórios concretos ao mesmo tempo, e só a borda pode.",
+      "",
+      "A consequência é mecânica: trocar a implementação de uma porta obriga a",
+      "editar a composição, e a composição do DDD está fora da infraestrutura.",
+      "Um dos arquivos de `outsideInfraFiles` do lado DDD é esse, e é dessa",
+      "taxonomia que ele fala — não de o DDD absorver pior a troca."
+    ]
   }
 }
