@@ -1,0 +1,286 @@
+{
+  "notes": [
+    "A definição operacional de 'o mesmo domínio'. Cada caso é um comando e o",
+    "resultado que ele tem de produzir. Os dois lados expõem UMA fachada com a",
+    "mesma assinatura — comando entra, resultado sai — e `conformance/runner.ts`",
+    "roda esta tabela contra as duas. As duas passam ou a task não está verde.",
+    "",
+    "O CUSTO DESTA DECISÃO, DECLARADO: essa assinatura comum é uma restrição",
+    "imposta de fora às duas arquiteturas. É a menos distorcida que existe — um",
+    "interactor de Clean e um serviço de aplicação de DDD produzem naturalmente",
+    "essa forma — mas continua sendo uma restrição, e o leitor tem direito de",
+    "saber que ela existiu. Repetido em medicao/README.md.",
+    "",
+    "CADA CASO DE RECUSA DISPARA EXATAMENTE UMA REGRA, e isso foi construído de",
+    "propósito. Um caso que violasse duas regras ao mesmo tempo faria o código",
+    "devolvido depender da ORDEM DE AVALIAÇÃO de cada implementação, e as duas",
+    "passariam a ser comparadas por uma escolha de ordenação em vez de por",
+    "arquitetura. Ao acrescentar casos nas Tasks 4 e 6, manter esta propriedade.",
+    "",
+    "R6 tem duas condições e um código só (`RENEWAL_WINDOW_EXPIRED`), como a",
+    "tabela de regras do plano determina: fora da janela de validade, e qualquer",
+    "item controlado. Os dois casos abaixo cobrem as duas metades.",
+    "",
+    "Nenhuma data é lida de relógio: `issuedOn` e `renewedOn` são parâmetro do",
+    "comando. A janela de renovação é `policy.renewalValidityWindowDays` do",
+    "seed, hoje 30 dias — uma prescrição de 2026-03-01 é renovável até",
+    "2026-03-31, inclusive."
+  ],
+
+  "cases": [
+    {
+      "id": "accepted-every-rule-satisfied",
+      "description": "accepts a prescription that satisfies every rule",
+      "rule": null,
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-metformin-850",
+            "dosage": { "amount": 850, "unit": "mg", "frequencyPerDay": 2, "durationDays": 30 }
+          }
+        ]
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "accepted-controlled-with-licensed-prescriber",
+      "description": "accepts a controlled medication when the prescriber holds the licence",
+      "rule": "R4",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-morphine-10",
+            "dosage": { "amount": 10, "unit": "mg", "frequencyPerDay": 2, "durationDays": 20 }
+          }
+        ]
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "accepted-moderate-interaction",
+      "description": "accepts two items whose interaction is moderate rather than severe",
+      "rule": "R2",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-aspirin-100",
+            "dosage": { "amount": 100, "unit": "mg", "frequencyPerDay": 1, "durationDays": 30 }
+          },
+          {
+            "medicationId": "med-ibuprofen-400",
+            "dosage": { "amount": 400, "unit": "mg", "frequencyPerDay": 2, "durationDays": 7 }
+          }
+        ]
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "rejected-allergy-conflict",
+      "description": "rejects a medication whose active ingredient is in the patient allergies",
+      "rule": "R1",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-ana",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-amoxicillin-500",
+            "dosage": { "amount": 500, "unit": "mg", "frequencyPerDay": 3, "durationDays": 7 }
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "ALLERGY_CONFLICT" }
+    },
+    {
+      "id": "rejected-drug-interaction",
+      "description": "rejects two items of the same prescription with a severe interaction",
+      "rule": "R2",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-warfarin-5",
+            "dosage": { "amount": 5, "unit": "mg", "frequencyPerDay": 1, "durationDays": 30 }
+          },
+          {
+            "medicationId": "med-aspirin-100",
+            "dosage": { "amount": 100, "unit": "mg", "frequencyPerDay": 1, "durationDays": 30 }
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "DRUG_INTERACTION" }
+    },
+    {
+      "id": "rejected-max-duration-exceeded",
+      "description": "rejects an item whose duration is above the medication maximum",
+      "rule": "R3",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-amoxicillin-500",
+            "dosage": { "amount": 500, "unit": "mg", "frequencyPerDay": 3, "durationDays": 11 }
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "MAX_DURATION_EXCEEDED" }
+    },
+    {
+      "id": "rejected-controlled-licence-required",
+      "description": "rejects a controlled medication when the prescriber holds no licence",
+      "rule": "R4",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-souza",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-morphine-10",
+            "dosage": { "amount": 10, "unit": "mg", "frequencyPerDay": 2, "durationDays": 20 }
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "CONTROLLED_LICENSE_REQUIRED" }
+    },
+    {
+      "id": "rejected-daily-dose-exceeded",
+      "description": "rejects an item whose amount times frequency is above the daily maximum",
+      "rule": "R5",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-metformin-850",
+            "dosage": { "amount": 850, "unit": "mg", "frequencyPerDay": 4, "durationDays": 30 }
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "DAILY_DOSE_EXCEEDED" }
+    },
+    {
+      "id": "rejected-renewal-outside-window",
+      "description": "rejects a renewal requested after the validity window has closed",
+      "rule": "R6",
+      "command": {
+        "type": "renewPrescription",
+        "renewedOn": "2026-04-01",
+        "original": {
+          "patientId": "pat-bruno",
+          "prescribedBy": "prac-silva",
+          "issuedOn": "2026-03-01",
+          "items": [
+            {
+              "medicationId": "med-metformin-850",
+              "dosage": { "amount": 850, "unit": "mg", "frequencyPerDay": 2, "durationDays": 30 }
+            }
+          ]
+        }
+      },
+      "expected": { "outcome": "rejected", "code": "RENEWAL_WINDOW_EXPIRED" }
+    },
+    {
+      "id": "rejected-renewal-of-controlled-item",
+      "description": "rejects a renewal inside the window when any item is controlled",
+      "rule": "R6",
+      "command": {
+        "type": "renewPrescription",
+        "renewedOn": "2026-03-10",
+        "original": {
+          "patientId": "pat-bruno",
+          "prescribedBy": "prac-silva",
+          "issuedOn": "2026-03-01",
+          "items": [
+            {
+              "medicationId": "med-morphine-10",
+              "dosage": { "amount": 10, "unit": "mg", "frequencyPerDay": 2, "durationDays": 20 }
+            }
+          ]
+        }
+      },
+      "expected": { "outcome": "rejected", "code": "RENEWAL_WINDOW_EXPIRED" }
+    },
+    {
+      "id": "boundary-duration-exactly-at-the-limit",
+      "description": "accepts an item whose duration is exactly the medication maximum",
+      "rule": "R3",
+      "boundary": true,
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-amoxicillin-500",
+            "dosage": { "amount": 500, "unit": "mg", "frequencyPerDay": 3, "durationDays": 10 }
+          }
+        ]
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "boundary-daily-dose-exactly-at-the-limit",
+      "description": "accepts an item whose daily dose is exactly the medication maximum",
+      "rule": "R5",
+      "boundary": true,
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-bruno",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-metformin-850",
+            "dosage": { "amount": 850, "unit": "mg", "frequencyPerDay": 3, "durationDays": 30 }
+          }
+        ]
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "boundary-renewal-on-the-last-day-of-the-window",
+      "description": "accepts a renewal requested on the last day of the validity window",
+      "rule": "R6",
+      "boundary": true,
+      "command": {
+        "type": "renewPrescription",
+        "renewedOn": "2026-03-31",
+        "original": {
+          "patientId": "pat-bruno",
+          "prescribedBy": "prac-silva",
+          "issuedOn": "2026-03-01",
+          "items": [
+            {
+              "medicationId": "med-metformin-850",
+              "dosage": { "amount": 850, "unit": "mg", "frequencyPerDay": 2, "durationDays": 30 }
+            }
+          ]
+        }
+      },
+      "expected": { "outcome": "accepted" }
+    }
+  ]
+}

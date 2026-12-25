@@ -1,0 +1,115 @@
+{
+  "notes": [
+    "O dado compartilhado pelas duas arquiteturas. É o equivalente, para este",
+    "repositório, do que a §4.2 do spec chama de 'o ponto mais importante' do",
+    "api-styles-lab: sem um controle comum, comparar o custo de mudar duas",
+    "implementações não significa nada, porque elas podem não estar fazendo a",
+    "mesma coisa.",
+    "",
+    "O controle aqui é DADO e não CÓDIGO, e a diferença é a contribuição deste",
+    "repositório: um `shared/domain/` deletaria exatamente aquilo que cada",
+    "abordagem tem a dizer, que é como ela organiza o domínio. Os dois lados",
+    "leem este arquivo e constroem dele o que a sua arquitetura mandar.",
+    "",
+    "Nenhuma data aqui é lida de relógio. `issuedOn` e `renewedOn` entram nos",
+    "comandos como parâmetro, em `fixtures/conformance.json`."
+  ],
+
+  "policy": {
+    "renewalValidityWindowDays": 30,
+    "rejectingInteractionSeverity": "severe"
+  },
+
+  "activeIngredients": [
+    { "id": "amoxicillin", "name": "Amoxicilina" },
+    { "id": "warfarin", "name": "Varfarina" },
+    { "id": "aspirin", "name": "Ácido acetilsalicílico" },
+    { "id": "morphine", "name": "Morfina" },
+    { "id": "metformin", "name": "Metformina" },
+    { "id": "ibuprofen", "name": "Ibuprofeno" }
+  ],
+
+  "medications": [
+    {
+      "id": "med-amoxicillin-500",
+      "name": "Amoxicilina 500 mg",
+      "activeIngredient": "amoxicillin",
+      "controlled": false,
+      "maxDailyDose": 3000,
+      "unit": "mg",
+      "maxDurationDays": 10
+    },
+    {
+      "id": "med-warfarin-5",
+      "name": "Varfarina 5 mg",
+      "activeIngredient": "warfarin",
+      "controlled": false,
+      "maxDailyDose": 10,
+      "unit": "mg",
+      "maxDurationDays": 90
+    },
+    {
+      "id": "med-aspirin-100",
+      "name": "AAS 100 mg",
+      "activeIngredient": "aspirin",
+      "controlled": false,
+      "maxDailyDose": 300,
+      "unit": "mg",
+      "maxDurationDays": 180
+    },
+    {
+      "id": "med-morphine-10",
+      "name": "Morfina 10 mg",
+      "activeIngredient": "morphine",
+      "controlled": true,
+      "maxDailyDose": 60,
+      "unit": "mg",
+      "maxDurationDays": 30
+    },
+    {
+      "id": "med-metformin-850",
+      "name": "Metformina 850 mg",
+      "activeIngredient": "metformin",
+      "controlled": false,
+      "maxDailyDose": 2550,
+      "unit": "mg",
+      "maxDurationDays": 180
+    },
+    {
+      "id": "med-ibuprofen-400",
+      "name": "Ibuprofeno 400 mg",
+      "activeIngredient": "ibuprofen",
+      "controlled": false,
+      "maxDailyDose": 1200,
+      "unit": "mg",
+      "maxDurationDays": 15
+    }
+  ],
+
+  "drugInteractions": [
+    { "pair": ["aspirin", "warfarin"], "severity": "severe" },
+    { "pair": ["aspirin", "ibuprofen"], "severity": "moderate" },
+    { "pair": ["ibuprofen", "metformin"], "severity": "mild" }
+  ],
+
+  "patients": [
+    { "id": "pat-ana", "name": "Ana Ribeiro", "allergies": ["amoxicillin"] },
+    { "id": "pat-bruno", "name": "Bruno Teixeira", "allergies": [] },
+    { "id": "pat-carla", "name": "Carla Nunes", "allergies": ["ibuprofen"] }
+  ],
+
+  "practitioners": [
+    {
+      "id": "prac-silva",
+      "name": "Dra. Helena Silva",
+      "crm": "CRM/MG 112233",
+      "controlledLicense": true
+    },
+    {
+      "id": "prac-souza",
+      "name": "Dr. Rafael Souza",
+      "crm": "CRM/SP 445566",
+      "controlledLicense": false
+    }
+  ]
+}
