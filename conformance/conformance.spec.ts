@@ -8,20 +8,20 @@
 // poderiam divergir num caso que a tabela não descreve, e comparar as duas
 // listas de desfecho é o que torna a divergência visível.
 //
-// O pino de 18 casos é literal e não uma desigualdade. Uma tabela que
-// encolhesse de 18 para 3 continuaria "cobrindo os sete códigos" e passaria
+// O pino de 26 casos é literal e não uma desigualdade. Uma tabela que
+// encolhesse de 26 para 3 continuaria "cobrindo os dez códigos" e passaria
 // verde numa asserção frouxa — e o relatório diria "conformidade 100%" sobre um
-// sexto do controle.
+// nono do controle.
 //
-// Eram 13 no baseline. A MUDANÇA #1 acrescentou cinco casos de R7, e os dois
-// lados passam nos 18.
+// Eram 13 no baseline. A MUDANÇA #1 acrescentou cinco casos de R7 e a MUDANÇA
+// #2 acrescentou oito de R8, R9 e R10. Os dois lados passam nos 26.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createCleanConformanceFacade, type CleanConformanceFacade } from './adapters/clean.ts'
 import { createDddConformanceFacade, type DddConformanceFacade } from './adapters/ddd.ts'
 import { loadConformanceTable, runConformanceTable, type ConformanceCase } from './runner.ts'
 
 /** O mesmo número pinado em `fixtures/fixtures.spec.ts`, de propósito. */
-const EXPECTED_CASE_COUNT = 18
+const EXPECTED_CASE_COUNT = 26
 
 let table: readonly ConformanceCase[]
 let clean: CleanConformanceFacade

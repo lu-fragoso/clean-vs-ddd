@@ -30,8 +30,10 @@ import { InvariantViolation } from '../errors/invariant-violation.ts'
 import { Crm } from './crm.ts'
 import { Dosage } from './dosage.ts'
 import { DrugInteractionCatalogue } from './drug-interaction.ts'
+import { HealthPlanFormulary } from './health-plan-formulary.ts'
 import {
   ActiveIngredientId,
+  HealthPlanId,
   MedicationId,
   PatientId,
   PractitionerId,
@@ -78,16 +80,35 @@ const metformin = Medication.register({
   unit: 'mg',
 })
 
+const plan = HealthPlanId.of('plan-pleno')
+
+/**
+ * Um formulário que cobre os três medicamentos deste arquivo.
+ *
+ * R8 e R9 têm spec próprio — `formulary-coverage.spec.ts` —, e aqui elas
+ * precisam estar FORA DO CAMINHO: um formulário vazio faria toda emissão deste
+ * arquivo ser recusada por falta de justificativa, e os testes de R1, R3, R4 e
+ * R5 passariam a falhar por uma regra que não é a deles. O cenário escolhido é
+ * o que isola a regra sob teste, que é a razão de este formulário cobrir tudo.
+ */
+const coveringEverything = HealthPlanFormulary.of(plan, [
+  ActiveIngredientId.of('amoxicillin'),
+  ActiveIngredientId.of('metformin'),
+  ActiveIngredientId.of('morphine'),
+])
+
 const allergicToAmoxicillin = Patient.register({
   id: PatientId.of('pat-ana'),
   name: 'Ana Ribeiro',
   allergies: [ActiveIngredientId.of('amoxicillin')],
+  healthPlanId: plan,
 })
 
 const withoutAllergies = Patient.register({
   id: PatientId.of('pat-bruno'),
   name: 'Bruno Teixeira',
   allergies: [],
+  healthPlanId: plan,
 })
 
 const licensed = Practitioner.register({
@@ -111,6 +132,7 @@ function contextFor(patient: Patient, prescriber: Practitioner): PrescribingCont
     medications: [amoxicillin, morphine, metformin],
     interactions: SevereInteractionPolicy.over(DrugInteractionCatalogue.of([])),
     secondPrescriber: SecondPrescriberPolicy.aboveDays(30),
+    formulary: coveringEverything,
   })
 }
 
@@ -184,6 +206,7 @@ describe('the public surface of the aggregate root', () => {
           {
             medicationId: metformin.id,
             dosage: Dosage.of({ amount: 850, unit: 'mg', frequencyPerDay: 2, durationDays: 30 }),
+            substitutionRefusalReason: null,
           },
         ],
       },
@@ -214,6 +237,7 @@ describe('the public surface of the aggregate root', () => {
         PrescriptionItem.of(
           morphine.asPrescribed(),
           Dosage.of({ amount: 10, unit: 'mg', frequencyPerDay: 2, durationDays: 20 }),
+          null,
         ),
       ],
       renewedFrom: PrescriptionId.of('presc-0003'),
@@ -262,6 +286,7 @@ describe('the public surface of the aggregate root', () => {
         PrescriptionItem.of(
           amoxicillin.asPrescribed(),
           Dosage.of({ amount: 500, unit: 'mg', frequencyPerDay: 3, durationDays: 11 }),
+          null,
         ),
       ),
     ).toBe('MAX_DURATION_EXCEEDED')
@@ -302,6 +327,7 @@ describe('the aggregate refuses to be built in a state that breaks a rule', () =
                   frequencyPerDay: 3,
                   durationDays: 7,
                 }),
+                substitutionRefusalReason: null,
               },
             ],
           },
@@ -327,6 +353,7 @@ describe('the aggregate refuses to be built in a state that breaks a rule', () =
                   frequencyPerDay: 3,
                   durationDays: 11,
                 }),
+                substitutionRefusalReason: null,
               },
             ],
           },
@@ -347,6 +374,7 @@ describe('the aggregate refuses to be built in a state that breaks a rule', () =
           {
             medicationId: amoxicillin.id,
             dosage: Dosage.of({ amount: 500, unit: 'mg', frequencyPerDay: 3, durationDays: 10 }),
+            substitutionRefusalReason: null,
           },
         ],
       },
@@ -371,6 +399,7 @@ describe('the aggregate refuses to be built in a state that breaks a rule', () =
                   frequencyPerDay: 4,
                   durationDays: 30,
                 }),
+                substitutionRefusalReason: null,
               },
             ],
           },
@@ -389,6 +418,7 @@ describe('the aggregate refuses to be built in a state that breaks a rule', () =
           {
             medicationId: metformin.id,
             dosage: Dosage.of({ amount: 850, unit: 'mg', frequencyPerDay: 3, durationDays: 30 }),
+            substitutionRefusalReason: null,
           },
         ],
       },
@@ -413,6 +443,7 @@ describe('the aggregate refuses to be built in a state that breaks a rule', () =
                   frequencyPerDay: 2,
                   durationDays: 20,
                 }),
+                substitutionRefusalReason: null,
               },
             ],
           },
@@ -431,6 +462,7 @@ describe('the aggregate refuses to be built in a state that breaks a rule', () =
           {
             medicationId: morphine.id,
             dosage: Dosage.of({ amount: 10, unit: 'mg', frequencyPerDay: 2, durationDays: 20 }),
+            substitutionRefusalReason: null,
           },
         ],
       },
@@ -468,6 +500,7 @@ describe('the aggregate refuses to be built in a state that breaks a rule', () =
             {
               medicationId: MedicationId.of('med-that-was-never-loaded'),
               dosage: Dosage.of({ amount: 1, unit: 'mg', frequencyPerDay: 1, durationDays: 1 }),
+              substitutionRefusalReason: null,
             },
           ],
         },

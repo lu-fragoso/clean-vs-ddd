@@ -24,6 +24,7 @@ import { Dosage } from '../../domain/model/dosage.ts'
 import { MedicationId, PractitionerId, PrescriptionId } from '../../domain/model/identifiers.ts'
 import { PrescribingContext } from '../../domain/model/prescribing-context.ts'
 import { Prescription } from '../../domain/model/prescription.ts'
+import { HealthPlanFormulary } from '../../domain/model/health-plan-formulary.ts'
 import { PrescriptionDate } from '../../domain/model/prescription-date.ts'
 import { SecondPrescriberAuthorization } from '../../domain/model/second-prescriber-authorization.ts'
 import { PrescriptionRejected } from '../../domain/errors/prescription-rejected.ts'
@@ -75,6 +76,12 @@ if (repositoryKind() !== 'postgres') {
         medications: [...seed.medications.values()],
         interactions: SevereInteractionPolicy.over(seed.interactions),
         secondPrescriber: seed.secondPrescriberPolicy,
+        // O formulário do plano do paciente, do mesmo seed. Sem ele as
+        // prescrições deste arquivo seriam recusadas por R8 antes de chegar ao
+        // banco, e o teste mediria a regra errada.
+        formulary:
+          seed.formularies.get(patient.healthPlanId) ??
+          HealthPlanFormulary.empty(patient.healthPlanId),
       })
     }
 
@@ -87,6 +94,7 @@ if (repositoryKind() !== 'postgres') {
             {
               medicationId: MedicationId.of('med-metformin-850'),
               dosage: Dosage.of({ amount: 850, unit: 'mg', frequencyPerDay: 2, durationDays: 30 }),
+              substitutionRefusalReason: null,
             },
           ],
         },
@@ -106,6 +114,7 @@ if (repositoryKind() !== 'postgres') {
             {
               medicationId: MedicationId.of('med-clonazepam-2'),
               dosage: Dosage.of({ amount: 2, unit: 'mg', frequencyPerDay: 1, durationDays: 45 }),
+              substitutionRefusalReason: null,
             },
           ],
           authorization: SecondPrescriberAuthorization.given({

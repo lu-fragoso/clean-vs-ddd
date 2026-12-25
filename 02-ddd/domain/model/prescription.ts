@@ -33,6 +33,13 @@
 //                    autorização que veio no pedido, com o limiar vindo do
 //                    contexto. O cálculo é de `SecondPrescriberPolicy`; a
 //                    decisão é daqui, como em R2.
+//   R8, R9         — aqui. São sobre cada item contra o FORMULÁRIO DO PLANO do
+//                    paciente, e o formulário é fato de um terceiro que o item
+//                    não tem como carregar consigo. Pela mesma razão de R1: a
+//                    regra mora onde está quem recebeu o fato.
+//   R10            — em `SubstitutionRefusalReason`. É sobre o texto da
+//                    justificativa contra um mínimo, e quem tem os dados dela
+//                    é ela mesma.
 //
 // SOBRE A IDENTIDADE. `PrescriptionId` vem de fora, de
 // `PrescriptionRepository.nextIdentity()` — a identidade é alocada pelo
@@ -46,6 +53,7 @@ import { PrescriptionRejected } from '../errors/prescription-rejected.ts'
 import { InvariantViolation } from '../errors/invariant-violation.ts'
 import { PrescriptionItem } from './prescription-item.ts'
 import type { Dosage } from './dosage.ts'
+import type { SubstitutionRefusalReason } from './substitution-refusal-reason.ts'
 import type { MedicationId, PatientId, PractitionerId, PrescriptionId } from './identifiers.ts'
 import type { PrescribingContext } from './prescribing-context.ts'
 import type { PrescriptionDate } from './prescription-date.ts'
@@ -55,6 +63,14 @@ import type { SecondPrescriberAuthorization } from './second-prescriber-authoriz
 export interface PrescriptionLine {
   readonly medicationId: MedicationId
   readonly dosage: Dosage
+  /**
+   * A justificativa de não-substituição da linha, ou `null` quando não há.
+   *
+   * OBRIGATÓRIA E NULÁVEL, nunca opcional: ver `PrescriptionItem`. Quem monta
+   * uma linha declara a ausência em vez de omiti-la, e um ponto de construção
+   * novo que esquecesse do campo não compila.
+   */
+  readonly substitutionRefusalReason: SubstitutionRefusalReason | null
 }
 
 export interface PrescriptionOrder {
@@ -145,13 +161,40 @@ export class Prescription {
 
     // R3 e R5 disparam aqui dentro, item a item.
     const items = order.lines.map((line) =>
-      PrescriptionItem.of(context.medication(line.medicationId).asPrescribed(), line.dosage),
+      PrescriptionItem.of(
+        context.medication(line.medicationId).asPrescribed(),
+        line.dosage,
+        line.substitutionRefusalReason,
+      ),
     )
 
     // R1 — alergia, por princípio ativo e nunca por marca.
     for (const item of items) {
       if (context.patient.isAllergicTo(item.activeIngredient)) {
         throw PrescriptionRejected.allergyConflict(item.activeIngredient)
+      }
+    }
+
+    // R8 e R9 — a cobertura do formulário do plano, item a item.
+    //
+    // AS DUAS SÃO A MESMA PERGUNTA VISTA DOS DOIS LADOS, e por isso estão no
+    // mesmo laço: um item fora do formulário precisa de justificativa, e um
+    // item dentro dele não pode trazer uma. Separá-las em dois laços sobre a
+    // mesma lista deixaria quem lê sem ver que elas particionam o caso.
+    for (const item of items) {
+      const covered = context.formulary.covers(item.activeIngredient)
+      if (!covered && !item.hasSubstitutionRefusalReason) {
+        throw PrescriptionRejected.uncoveredWithoutJustification(
+          item.medicationId,
+          item.activeIngredient,
+          context.formulary.healthPlanId,
+        )
+      }
+      if (covered && item.hasSubstitutionRefusalReason) {
+        throw PrescriptionRejected.unnecessarySubstitutionReason(
+          item.medicationId,
+          context.formulary.healthPlanId,
+        )
       }
     }
 

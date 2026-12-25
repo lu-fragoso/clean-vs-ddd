@@ -22,6 +22,7 @@
 // e `hasLicence: boolean`, de propósito: achatá-los aqui seria perguntar a
 // pergunta por eles e devolver só a resposta — o comportamento sairia das duas
 // entidades e passaria para quem monta o contexto.
+import type { HealthPlanFormulary } from './health-plan-formulary.ts'
 import type { Patient } from './patient.ts'
 import type { Practitioner } from './practitioner.ts'
 import type { Medication } from './medication.ts'
@@ -46,6 +47,22 @@ export interface PrescribingContextAttributes {
    * regra recusa.
    */
   readonly secondPrescriber: SecondPrescriberPolicy
+  /**
+   * O formulário do plano do paciente, JÁ RESOLVIDO.
+   *
+   * Ele entra aqui pela mesma razão que o catálogo de interações: é um fato de
+   * fora da fronteira do agregado de que a invariante precisa, e as três
+   * saídas possíveis são as mesmas descritas no topo deste arquivo. A escolhida
+   * continua sendo (c) — o chamador entrega o que o agregado precisa, já
+   * carregado —, e é ela que mantém `Prescription.issue` síncrono e a decisão
+   * dentro do agregado.
+   *
+   * ELE NUNCA É `null`. Um plano sem formulário cadastrado chega aqui como
+   * `HealthPlanFormulary.empty(...)`, com esse nome, resolvido pela camada de
+   * aplicação. `null` aqui obrigaria o agregado a decidir o que fazer com uma
+   * ausência de carregamento, que é decisão de quem carrega.
+   */
+  readonly formulary: HealthPlanFormulary
 }
 
 export class PrescribingContext {
@@ -56,6 +73,7 @@ export class PrescribingContext {
     readonly prescriber: Practitioner,
     readonly interactions: SevereInteractionPolicy,
     readonly secondPrescriber: SecondPrescriberPolicy,
+    readonly formulary: HealthPlanFormulary,
     medications: readonly Medication[],
   ) {
     this.medicationsById = new Map(medications.map((medication) => [medication.id, medication]))
@@ -67,6 +85,7 @@ export class PrescribingContext {
       attributes.prescriber,
       attributes.interactions,
       attributes.secondPrescriber,
+      attributes.formulary,
       attributes.medications,
     )
   }

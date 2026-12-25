@@ -20,11 +20,12 @@ import { InMemoryPrescriptionRepository } from '../infrastructure/in-memory-pres
 import { SeedSource } from '../infrastructure/seed-source.ts'
 import {
   SeededDrugInteractionRepository,
+  SeededHealthPlanFormularyRepository,
   SeededMedicationRepository,
   SeededPatientRepository,
   SeededPractitionerRepository,
 } from '../infrastructure/seeded-repositories.ts'
-import { PrescriptionId } from '../domain/model/identifiers.ts'
+import { HealthPlanId, PrescriptionId } from '../domain/model/identifiers.ts'
 import { PrescriptionRejected } from '../domain/errors/prescription-rejected.ts'
 import { IssuePrescriptionService } from './issue-prescription-service.ts'
 import { FindPrescriptionAuthorizationService } from './find-prescription-authorization-service.ts'
@@ -45,6 +46,7 @@ function buildServices(): {
     new SeededMedicationRepository(seed),
     new SeededDrugInteractionRepository(seed),
     seed.secondPrescriberPolicy,
+    new SeededHealthPlanFormularyRepository(seed),
   )
   const prescriptions = new InMemoryPrescriptionRepository()
   return {
@@ -174,6 +176,106 @@ describe('issuing a prescription', () => {
     await expect(
       issuing.execute({ ...anAcceptableCommand, patientId: 'pat-nobody' }),
     ).rejects.not.toSatisfy(PrescriptionRejected.is)
+  })
+})
+
+describe('the health plan formulary port', () => {
+  // A PORTA DE SAÍDA NOVA da mudança #2, exercitada onde ela existe: na camada
+  // de aplicação, sobre o repositório de verdade que lê o seed. O agregado já
+  // tem spec próprio para R8, R9 e R10 — este arquivo testa o CAMINHO até ele.
+
+  it('reads the formulary of the plan the patient belongs to', async () => {
+    // `pat-ana` está no `plan-essencial`, que cobre metformina e não cobre
+    // ibuprofeno. Os dois pedidos abaixo diferem SÓ no medicamento, e é o
+    // formulário que separa um do outro.
+    const { issuing } = buildServices()
+
+    await expect(
+      issuing.execute({
+        ...anAcceptableCommand,
+        patientId: 'pat-ana',
+        items: [
+          {
+            medicationId: 'med-metformin-850',
+            dosage: { amount: 850, unit: 'mg', frequencyPerDay: 2, durationDays: 30 },
+          },
+        ],
+      }),
+    ).resolves.toMatchObject({ itemCount: 1 })
+
+    await expect(
+      issuing.execute({
+        ...anAcceptableCommand,
+        patientId: 'pat-ana',
+        items: [
+          {
+            medicationId: 'med-ibuprofen-400',
+            dosage: { amount: 400, unit: 'mg', frequencyPerDay: 2, durationDays: 7 },
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'UNCOVERED_WITHOUT_JUSTIFICATION' })
+  })
+
+  it('treats a plan with no formulary row as a formulary that covers nothing', async () => {
+    // `pat-carla` está no `plan-basico`, que não tem linha em
+    // `healthPlanFormularies`. O repositório devolve `null`, a camada de
+    // aplicação traduz em `HealthPlanFormulary.empty(...)`, e aí até a
+    // metformina precisa de justificativa. A ausência é a regra, e é por isso
+    // que ela tem teste em vez de ser um `??` que ninguém olha.
+    const { issuing } = buildServices()
+    const seed = SeedSource.load()
+    expect(await new SeededHealthPlanFormularyRepository(seed).findByPlan(
+      HealthPlanId.of('plan-basico'),
+    )).toBeNull()
+
+    await expect(
+      issuing.execute({
+        ...anAcceptableCommand,
+        patientId: 'pat-carla',
+        items: [
+          {
+            medicationId: 'med-metformin-850',
+            dosage: { amount: 850, unit: 'mg', frequencyPerDay: 2, durationDays: 30 },
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'UNCOVERED_WITHOUT_JUSTIFICATION' })
+
+    await expect(
+      issuing.execute({
+        ...anAcceptableCommand,
+        patientId: 'pat-carla',
+        items: [
+          {
+            medicationId: 'med-metformin-850',
+            dosage: { amount: 850, unit: 'mg', frequencyPerDay: 2, durationDays: 30 },
+            substitutionRefusalReason: 'patient reacted badly to generic version',
+          },
+        ],
+      }),
+    ).resolves.toMatchObject({ itemCount: 1 })
+  })
+
+  it('does not persist a prescription the formulary rules rejected', async () => {
+    // A mesma propriedade da decisão nº 1, sobre as regras novas: o agregado
+    // lança antes de existir, e o `save` nunca é alcançado.
+    const { issuing, prescriptions } = buildServices()
+
+    await expect(
+      issuing.execute({
+        ...anAcceptableCommand,
+        patientId: 'pat-ana',
+        items: [
+          {
+            medicationId: 'med-ibuprofen-400',
+            dosage: { amount: 400, unit: 'mg', frequencyPerDay: 2, durationDays: 7 },
+          },
+        ],
+      }),
+    ).rejects.toSatisfy(PrescriptionRejected.is)
+
+    expect(prescriptions.size).toBe(0)
   })
 })
 

@@ -12,7 +12,10 @@ export class InMemoryPatientRepository implements PatientRepository {
 
   constructor(rows: readonly SeedPatient[]) {
     this.patients = new Map(
-      rows.map((row) => [row.id, new Patient(row.id, row.name, [...row.allergies])]),
+      rows.map((row) => [
+        row.id,
+        new Patient(row.id, row.name, [...row.allergies], row.healthPlanId),
+      ]),
     )
   }
 

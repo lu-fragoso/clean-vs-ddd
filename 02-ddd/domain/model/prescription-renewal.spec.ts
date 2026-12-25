@@ -13,8 +13,10 @@ import { PrescriptionRejected } from '../errors/prescription-rejected.ts'
 import { Crm } from './crm.ts'
 import { Dosage } from './dosage.ts'
 import { DrugInteractionCatalogue } from './drug-interaction.ts'
+import { HealthPlanFormulary } from './health-plan-formulary.ts'
 import {
   ActiveIngredientId,
+  HealthPlanId,
   MedicationId,
   PatientId,
   PractitionerId,
@@ -50,11 +52,14 @@ const morphine = Medication.register({
   unit: 'mg',
 })
 
+const plan = HealthPlanId.of('plan-pleno')
+
 const context = PrescribingContext.of({
   patient: Patient.register({
     id: PatientId.of('pat-bruno'),
     name: 'Bruno Teixeira',
     allergies: [],
+    healthPlanId: plan,
   }),
   prescriber: Practitioner.register({
     id: PractitionerId.of('prac-silva'),
@@ -65,6 +70,14 @@ const context = PrescribingContext.of({
   medications: [metformin, morphine],
   interactions: SevereInteractionPolicy.over(DrugInteractionCatalogue.of([])),
   secondPrescriber: SecondPrescriberPolicy.aboveDays(30),
+  // Um formulário que cobre os dois: R8 e R9 não são o assunto deste arquivo,
+  // e um formulário vazio faria toda emissão daqui ser recusada por falta de
+  // justificativa — a suíte ficaria vermelha por uma regra que ela não está
+  // exercitando.
+  formulary: HealthPlanFormulary.of(plan, [
+    ActiveIngredientId.of('metformin'),
+    ActiveIngredientId.of('morphine'),
+  ]),
 })
 
 /** A janela do seed: `policy.renewalValidityWindowDays`, hoje 30 dias. */
@@ -79,6 +92,7 @@ function issuedOn(date: string, medication: Medication): Prescription {
         {
           medicationId: medication.id,
           dosage: Dosage.of({ amount: 10, unit: 'mg', frequencyPerDay: 2, durationDays: 20 }),
+          substitutionRefusalReason: null,
         },
       ],
     },

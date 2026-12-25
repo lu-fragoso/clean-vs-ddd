@@ -43,6 +43,10 @@ comparação de custo de mudança passa a medir também a tradução.
 | Autorização de segundo prescritor | `SecondPrescriberAuthorization` | Quem autorizou (`authorizedBy`) e quando (`authorizedOn`). Exigida por R7. **Entrou com a mudança #1.** |
 | Limiar do segundo prescritor | `secondPrescriberAuthorizationAboveDays` | Acima de quantos dias um medicamento controlado exige segundo prescritor (R7). Dado do seed, hoje 30. |
 | Dispensação | `Dispensation` | **Está no glossário e fora do código.** Ver abaixo. |
+| Plano de saúde | `HealthPlan` / `healthPlanId` | A operadora a que o paciente é filiado. O paciente guarda a **referência**, nunca o plano inteiro. |
+| Formulário do plano | `HealthPlanFormulary` | A lista de princípios ativos que um plano **cobre**. Dado de terceiro, consultado na emissão (R8, R9). |
+| Cobertura | `covers(ingredient)` | A pergunta que o formulário responde. É por princípio ativo, como alergia e interação — nunca por marca. |
+| Justificativa de não-substituição | `SubstitutionRefusalReason` | Objeto de valor: o texto que o prescritor escreve ao prescrever **fora** do formulário (R8, R9, R10). |
 
 ### O par `Prescritor` / `prescriber` / `Practitioner`
 
@@ -75,11 +79,27 @@ procurá-la.
 
 ## As regras
 
-Os sete códigos de erro, em inglês, exatamente como aparecem em
+Os dez códigos de erro, em inglês, exatamente como aparecem em
 `fixtures/conformance.json` e nas duas implementações. **R1 a R6 são do
-baseline; R7 entrou com a mudança #1** (`docs/mudanca-planejada.md`), e esse
-registro importa: o leitor tem direito de saber quais regras as duas
+baseline; R7 entrou com a mudança #1** (`docs/mudanca-planejada.md`) e **R8 a
+R10 entraram com a mudança #2** (`docs/mudancas-lacradas/b.md`, a sorteada), e
+esse registro importa: o leitor tem direito de saber quais regras as duas
 arquiteturas já conheciam quando foram escritas.
+
+O texto lacrado numera as três regras dele como R7, R8 e R9, porque foi escrito
+antes de existir uma linha de implementação, quando R7 ainda estava livre. Elas
+entraram no código deslocadas de um para não colidir com a mudança #1. **Os
+códigos são os do texto lacrado, letra por letra** — e são os códigos, não os
+números, que a tabela de conformidade compara entre as duas arquiteturas.
+
+R1 a R6 são o baseline. **R7 é a mudança #1** (a aberta, da §6.2 do spec) e
+**R8 a R10 são a mudança #2** (a lacrada e sorteada, cujo texto está em
+`docs/mudancas-lacradas/b.md`). O texto lacrado numera as três regras dele como
+R7, R8 e R9, porque foi escrito antes de existir uma linha de implementação,
+quando R7 ainda estava livre; elas entraram no código deslocadas de um para não
+colidir com a mudança #1. **Os códigos são os do texto lacrado, letra por
+letra** — e são os códigos, não os números, que a tabela de conformidade compara
+entre as duas arquiteturas.
 
 | Id | Regra | Código |
 |---|---|---|
@@ -90,6 +110,9 @@ arquiteturas já conheciam quando foram escritas.
 | R5 | `amount × frequencyPerDay` acima do `maxDailyDose` do medicamento | `DAILY_DOSE_EXCEEDED` |
 | R6 | Renovação só dentro da janela de validade e só se nenhum item for controlado | `RENEWAL_WINDOW_EXPIRED` |
 | R7 | Medicamento controlado com `durationDays` acima do limiar exige autorização de um **segundo** prescritor | `SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED` |
+| R8 | Item fora do formulário do plano do paciente e sem justificativa de não-substituição | `UNCOVERED_WITHOUT_JUSTIFICATION` |
+| R9 | Justificativa de não-substituição num item que o formulário **cobre** | `UNNECESSARY_SUBSTITUTION_REASON` |
+| R10 | Justificativa com menos de 20 caracteres úteis, depois de aparados os espaços | `SUBSTITUTION_REASON_TOO_SHORT` |
 
 **Fronteiras, ditas por extenso porque "acima" e "até" são onde se erra:**
 
@@ -102,6 +125,9 @@ arquiteturas já conheciam quando foram escritas.
 - R7 recusa quando `durationDays > secondPrescriberAuthorizationAboveDays` **e**
   o medicamento é controlado. Exatamente no limiar — 30 dias —, **aceita**;
   31 dias exige. "Ultrapassa 30" é `> 30`, nunca `>= 30`.
+- R10 recusa quando o texto aparado tem **menos de 20** caracteres. Com
+  exatamente 20, **aceita** — e o aparo acontece **antes** da contagem, de modo
+  que 20 caracteres com espaços nas pontas também são aceitos.
 
 **R7, por extenso, porque ela tem três cláusulas e não uma:**
 
@@ -126,6 +152,20 @@ controlado do seed cuja `maxDurationDays` passa de 30. Sem ele, nenhum caso
 capaz de exercitar R7 poderia existir: a morfina tem `maxDurationDays: 30`, e
 qualquer duração acima disso violaria R3 antes de R7 — e a tabela de
 conformidade exige que cada recusa dispare exatamente uma regra.
+
+**Plano sem formulário cadastrado é formulário vazio.** Um paciente cujo plano
+não tem linha em `healthPlanFormularies` é tratado como se o plano não cobrisse
+**nada**: todo item da receita dele exige justificativa. A decisão é de domínio
+e tem nome no código — `HealthPlanFormulary.empty(...)` nos dois lados —, em vez
+de ser um valor padrão escondido num `??`. O seed traz um plano assim
+(`plan-basico`) e um paciente nele, para que essa metade da regra seja
+exercitada pela tabela de conformidade e não só descrita aqui.
+
+**Ausente não é vazio.** Um item sem o campo de justificativa não tem
+justificativa, e cai em R8 se estiver fora do formulário. Um item com o campo
+presente e em branco (`""` ou só espaços) é uma **tentativa** de justificar que
+não serve, e cai em R10. Os dois têm código próprio de propósito: quem recebeu a
+recusa precisa saber se esqueceu de escrever ou se o que escreveu foi recusado.
 
 **Datas são parâmetro, nunca relógio.** `issuedOn` e `renewedOn` entram no
 comando como string `YYYY-MM-DD`. Nenhuma das duas implementações chama

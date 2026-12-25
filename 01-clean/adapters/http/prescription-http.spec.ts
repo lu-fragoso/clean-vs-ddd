@@ -45,6 +45,44 @@ describe('reading an issue request', () => {
     expect(() => toIssueCommand({ ...VALID_BODY, items: 'none' })).toThrow(MalformedRequestError)
   })
 
+  it('carries the substitution refusal reason through, and only as a string', () => {
+    // A borda transporta e não julga: se o texto serve é R10 quem decide, no
+    // anel de dentro. O que ela recusa é FORMATO — um número no lugar do texto
+    // é 400, nunca um código clínico.
+    expect(
+      toIssueCommand({
+        ...VALID_BODY,
+        items: [{ ...VALID_BODY.items[0], substitutionRefusalReason: 'brand change refused' }],
+      }).items[0]?.substitutionRefusalReason,
+    ).toBe('brand change refused')
+
+    // Vazio e só-espaços ATRAVESSAM: são strings, e portanto formato certo.
+    // Recusá-los aqui tiraria de R10 a chance de distinguir "não escrevi
+    // justificativa" de "escrevi uma que não serve".
+    expect(
+      toIssueCommand({
+        ...VALID_BODY,
+        items: [{ ...VALID_BODY.items[0], substitutionRefusalReason: '   ' }],
+      }).items[0]?.substitutionRefusalReason,
+    ).toBe('   ')
+
+    // Ausente e `null` são a mesma coisa: não há justificativa.
+    expect(toIssueCommand(VALID_BODY).items[0]?.substitutionRefusalReason).toBeUndefined()
+    expect(
+      toIssueCommand({
+        ...VALID_BODY,
+        items: [{ ...VALID_BODY.items[0], substitutionRefusalReason: null }],
+      }).items[0]?.substitutionRefusalReason,
+    ).toBeUndefined()
+
+    expect(() =>
+      toIssueCommand({
+        ...VALID_BODY,
+        items: [{ ...VALID_BODY.items[0], substitutionRefusalReason: 7 }],
+      }),
+    ).toThrow(/items\[0\]\.substitutionRefusalReason/)
+  })
+
   it('names the field it refused, so the 400 is useful', () => {
     expect(() => toIssueCommand({ ...VALID_BODY, patientId: 42 })).toThrow(/patientId/)
     expect(() =>

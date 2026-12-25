@@ -19,14 +19,32 @@ import { PrescriptionRejected } from '../errors/prescription-rejected.ts'
 import type { Dosage } from './dosage.ts'
 import type { ActiveIngredientId, MedicationId } from './identifiers.ts'
 import type { PrescribedMedication } from './prescribed-medication.ts'
+import type { SubstitutionRefusalReason } from './substitution-refusal-reason.ts'
 
 export class PrescriptionItem {
   private constructor(
     readonly medication: PrescribedMedication,
     readonly dosage: Dosage,
+    /**
+     * A justificativa de não-substituição, quando houve uma.
+     *
+     * `null` É OBRIGATÓRIO E NÃO OPCIONAL: quem constrói um item diz, com
+     * todas as letras, que não há justificativa. Um parâmetro opcional com
+     * padrão deixaria qualquer ponto de construção perder a justificativa em
+     * silêncio, e o item passaria a ser aceito ou recusado por R8 em função de
+     * um argumento que alguém esqueceu de passar.
+     *
+     * Ela é dado DO ITEM e não da prescrição: dois itens da mesma receita
+     * podem estar um dentro e outro fora do formulário.
+     */
+    readonly substitutionRefusalReason: SubstitutionRefusalReason | null,
   ) {}
 
-  static of(medication: PrescribedMedication, dosage: Dosage): PrescriptionItem {
+  static of(
+    medication: PrescribedMedication,
+    dosage: Dosage,
+    substitutionRefusalReason: SubstitutionRefusalReason | null,
+  ): PrescriptionItem {
     // R3 — duração acima da máxima do medicamento. No limite exato, aceita.
     if (!medication.allowsDuration(dosage)) {
       throw PrescriptionRejected.maxDurationExceeded(
@@ -44,7 +62,19 @@ export class PrescriptionItem {
         medication.maxDailyDose,
       )
     }
-    return new PrescriptionItem(medication, dosage)
+    return new PrescriptionItem(medication, dosage, substitutionRefusalReason)
+  }
+
+  /**
+   * Se o item traz justificativa. R8 e R9 perguntam isto.
+   *
+   * As duas regras são avaliadas na RAIZ e não aqui, porque as duas comparam o
+   * item com o formulário do plano — um fato que o item não tem como carregar
+   * consigo. O item responde o que ele sabe: se há justificativa, e qual é o
+   * princípio ativo.
+   */
+  get hasSubstitutionRefusalReason(): boolean {
+    return this.substitutionRefusalReason !== null
   }
 
   get medicationId(): MedicationId {

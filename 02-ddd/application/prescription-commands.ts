@@ -17,6 +17,16 @@ export interface DosageCommand {
 export interface PrescriptionItemCommand {
   readonly medicationId: string
   readonly dosage: DosageCommand
+  /**
+   * A justificativa de não-substituição, em texto cru.
+   *
+   * OPCIONAL AQUI E OBRIGATÓRIA NO MODELO, e a assimetria é deliberada: isto é
+   * um corpo JSON, onde a ausência de um campo é a forma normal de dizer "não
+   * há", e o modelo é onde a ausência precisa ser declarada. A tradução de uma
+   * para a outra acontece num lugar só — `PrescribingContextAssembler` —, que
+   * é o mesmo lugar onde `string` vira objeto de valor.
+   */
+  readonly substitutionRefusalReason?: string | null
 }
 
 /**

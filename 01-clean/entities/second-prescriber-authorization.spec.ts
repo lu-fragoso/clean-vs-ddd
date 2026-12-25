@@ -17,6 +17,7 @@ import { Patient } from './patient.ts'
 import { Practitioner } from './practitioner.ts'
 import { Prescription, PrescriptionItem } from './prescription.ts'
 import { PrescriptionDate } from './prescription-date.ts'
+import { HealthPlanFormulary } from './health-plan.ts'
 import { PrescriptionRules } from './prescription-rules.ts'
 import { SecondPrescriberAuthorization } from './second-prescriber-authorization.ts'
 import { SecondPrescriberPolicy } from './second-prescriber-policy.ts'
@@ -54,7 +55,14 @@ const SECOND_PRESCRIBER = new Practitioner(
 )
 
 const policy = new SecondPrescriberPolicy(30)
-const rules = new PrescriptionRules(new DrugInteractionIndex([], 'severe'), policy)
+const rules = new PrescriptionRules(
+  new DrugInteractionIndex([], 'severe'),
+  policy,
+  // O formulário cobre os medicamentos deste arquivo. R8, R9 e R10 vieram com
+  // a mudança #2 e têm spec próprio; aqui elas precisam estar fora do caminho,
+  // ou os testes de R7 falhariam por uma regra que não é a deles.
+  new HealthPlanFormulary('plan-pleno', ['clonazepam', 'metformin', 'morphine']),
+)
 
 function prescriptionOf(
   medication: Medication,
@@ -63,10 +71,10 @@ function prescriptionOf(
 ): Prescription {
   return new Prescription(
     'presc-0001',
-    new Patient('pat-bruno', 'Bruno Teixeira', []),
+    new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'),
     PRESCRIBER,
     PrescriptionDate.fromIso('2026-03-01'),
-    [new PrescriptionItem(medication, new Dosage(2, 'mg', 1, durationDays))],
+    [new PrescriptionItem(medication, new Dosage(2, 'mg', 1, durationDays), null)],
     authorization,
   )
 }
@@ -157,6 +165,7 @@ describe('the threshold is data and not a constant', () => {
     const sixtyDays = new PrescriptionRules(
       new DrugInteractionIndex([], 'severe'),
       new SecondPrescriberPolicy(60),
+      new HealthPlanFormulary('plan-pleno', ['clonazepam', 'metformin', 'morphine']),
     )
 
     expect(sixtyDays.firstViolation(prescriptionOf(CLONAZEPAM, 45))).toBeNull()

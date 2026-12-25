@@ -21,7 +21,26 @@
     "sem ele NENHUM caso capaz de exercitar R7 poderia existir, porque a",
     "`med-morphine-10` tem `maxDurationDays: 30` e qualquer duração acima disso",
     "violaria R3 antes de R7 — e a tabela exige que cada recusa dispare",
-    "exatamente uma regra."
+    "exatamente uma regra.",
+    "",
+    "PLANOS DE SAÚDE E FORMULÁRIOS entraram com a mudança #2, a sorteada — o",
+    "texto é `docs/mudancas-lacradas/b.md`. O formulário é a lista de",
+    "princípios ativos que um plano cobre, e ele é dado de TERCEIRO: não",
+    "pertence ao paciente nem à prescrição, e por isso mora numa coleção",
+    "própria em vez de dentro de `patients`.",
+    "",
+    "`plan-basico` NÃO TEM LINHA EM `healthPlanFormularies`, e a ausência é",
+    "deliberada: o requisito manda tratar plano sem formulário cadastrado como",
+    "formulário VAZIO — tudo exige justificativa —, e sem um plano assim no",
+    "seed essa metade da regra não teria como ser exercitada pela tabela.",
+    "",
+    "`plan-pleno` COBRE OS SETE PRINCÍPIOS ATIVOS, clonazepam incluído, e isso",
+    "é TRABALHO QUE O MERGE EXIGIU e que nenhum dos dois diffs medidos contém.",
+    "O `pat-bruno` é o paciente de todos os casos da mudança #1, e sem a",
+    "cobertura do clonazepam os cinco casos de R7 passariam a violar TAMBÉM R8",
+    "— duas regras num caso só, que é exatamente a propriedade que a tabela",
+    "existe para manter. As duas mudanças saíram da mesma `baseline` e só se",
+    "encontram aqui; este é um dos lugares onde o encontro cobra."
   ],
 
   "policy": {
@@ -112,10 +131,45 @@
     { "pair": ["ibuprofen", "metformin"], "severity": "mild" }
   ],
 
+  "healthPlans": [
+    { "id": "plan-pleno", "name": "Plano Pleno" },
+    { "id": "plan-essencial", "name": "Plano Essencial" },
+    { "id": "plan-basico", "name": "Plano Básico" }
+  ],
+
+  "healthPlanFormularies": [
+    {
+      "healthPlanId": "plan-pleno",
+      "coveredActiveIngredients": [
+        "amoxicillin",
+        "aspirin",
+        "clonazepam",
+        "ibuprofen",
+        "metformin",
+        "morphine",
+        "warfarin"
+      ]
+    },
+    {
+      "healthPlanId": "plan-essencial",
+      "coveredActiveIngredients": ["amoxicillin", "metformin"]
+    }
+  ],
+
   "patients": [
-    { "id": "pat-ana", "name": "Ana Ribeiro", "allergies": ["amoxicillin"] },
-    { "id": "pat-bruno", "name": "Bruno Teixeira", "allergies": [] },
-    { "id": "pat-carla", "name": "Carla Nunes", "allergies": ["ibuprofen"] }
+    {
+      "id": "pat-ana",
+      "name": "Ana Ribeiro",
+      "allergies": ["amoxicillin"],
+      "healthPlanId": "plan-essencial"
+    },
+    { "id": "pat-bruno", "name": "Bruno Teixeira", "allergies": [], "healthPlanId": "plan-pleno" },
+    {
+      "id": "pat-carla",
+      "name": "Carla Nunes",
+      "allergies": ["ibuprofen"],
+      "healthPlanId": "plan-basico"
+    }
   ],
 
   "practitioners": [

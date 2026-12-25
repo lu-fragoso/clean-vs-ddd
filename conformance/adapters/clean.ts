@@ -43,6 +43,7 @@ function toIssueCommand(prescription: ConformancePrescription): IssuePrescriptio
     issuedOn: prescription.issuedOn,
     items: prescription.items.map((item) => ({
       medicationId: item.medicationId,
+      substitutionRefusalReason: item.substitutionRefusalReason,
       dosage: {
         amount: item.dosage.amount,
         unit: item.dosage.unit,

@@ -31,13 +31,19 @@ interface Seed {
     maxDurationDays: number
   }>
   drugInteractions: ReadonlyArray<{ pair: readonly [string, string]; severity: string }>
-  patients: ReadonlyArray<{ id: string; allergies: readonly string[] }>
+  healthPlans: ReadonlyArray<{ id: string; name: string }>
+  healthPlanFormularies: ReadonlyArray<{
+    healthPlanId: string
+    coveredActiveIngredients: readonly string[]
+  }>
+  patients: ReadonlyArray<{ id: string; allergies: readonly string[]; healthPlanId: string }>
   practitioners: ReadonlyArray<{ id: string; crm: string; controlledLicense: boolean }>
 }
 
 interface Item {
   medicationId: string
   dosage: { amount: number; unit: string; frequencyPerDay: number; durationDays: number }
+  substitutionRefusalReason?: string
 }
 
 interface Authorization {
@@ -77,10 +83,11 @@ const seed = read<Seed>('seed.json')
 const table = read<{ cases: readonly Case[] }>('conformance.json')
 
 /**
- * Os sete códigos do glossário, literais. Nenhum a mais, nenhum a menos.
+ * Os dez códigos do glossário, literais. Nenhum a mais, nenhum a menos.
  *
- * `SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED` entrou com a MUDANÇA #1; os seis
- * primeiros são do baseline.
+ * Seis são do baseline. `SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED` entrou com
+ * a MUDANÇA #1, a aberta; os três de formulário entraram com a MUDANÇA #2, a
+ * sorteada. As duas saíram da mesma tag `baseline` e se encontram aqui.
  */
 const RULE_CODES = [
   'ALLERGY_CONFLICT',
@@ -90,7 +97,21 @@ const RULE_CODES = [
   'MAX_DURATION_EXCEEDED',
   'RENEWAL_WINDOW_EXPIRED',
   'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED',
+  'SUBSTITUTION_REASON_TOO_SHORT',
+  'UNCOVERED_WITHOUT_JUSTIFICATION',
+  'UNNECESSARY_SUBSTITUTION_REASON',
 ]
+
+/**
+ * O mínimo de caracteres úteis de uma justificativa de não-substituição (R10).
+ *
+ * ELE É REPETIDO AQUI DE PROPÓSITO, e a repetição é o ponto: este arquivo é o
+ * conferente da TABELA e não pode importar nenhuma das duas implementações —
+ * um terceiro modelo do domínio compartilhado pelos dois lados apagaria a
+ * contribuição de cada abordagem. Se um dos lados mudar o mínimo sem mudar a
+ * tabela, é aqui que a divergência aparece.
+ */
+const MINIMUM_USEFUL_CHARACTERS = 20
 
 const medicationsById = new Map(seed.medications.map((medication) => [medication.id, medication]))
 const patientsById = new Map(seed.patients.map((patient) => [patient.id, patient]))
@@ -98,6 +119,21 @@ const practitionersById = new Map(
   seed.practitioners.map((practitioner) => [practitioner.id, practitioner]),
 )
 const ingredientIds = new Set(seed.activeIngredients.map((ingredient) => ingredient.id))
+const healthPlanIds = new Set(seed.healthPlans.map((plan) => plan.id))
+/**
+ * O formulário de cada plano, como conjunto.
+ *
+ * Um plano DECLARADO E SEM LINHA aqui é um plano sem formulário cadastrado, e
+ * o requisito manda tratá-lo como formulário vazio. A ausência é significativa,
+ * então ela é medida por um teste em vez de ser preenchida com uma lista vazia
+ * que esconderia a diferença entre "cobre nada" e "não foi cadastrado".
+ */
+const formulariesByPlan = new Map(
+  seed.healthPlanFormularies.map((formulary) => [
+    formulary.healthPlanId,
+    new Set(formulary.coveredActiveIngredients),
+  ]),
+)
 const severeInteractions = new Set(
   seed.drugInteractions
     .filter((interaction) => interaction.severity === seed.policy.rejectingInteractionSeverity)
@@ -137,6 +173,7 @@ function daysBetween(from: string, to: string): number {
 function rulesViolatedBy(testCase: Case): readonly string[] {
   const prescription = prescriptionOf(testCase)
   const patient = patientsById.get(prescription.patientId)
+  const formulary = patient === undefined ? undefined : formulariesByPlan.get(patient.healthPlanId)
   const practitioner = practitionersById.get(prescription.prescribedBy)
   const medications = prescription.items.map((item) => medicationsById.get(item.medicationId))
   const violated: string[] = []
@@ -169,6 +206,37 @@ function rulesViolatedBy(testCase: Case): readonly string[] {
     }
     if (item.dosage.amount * item.dosage.frequencyPerDay > medication.maxDailyDose) {
       if (!violated.includes('DAILY_DOSE_EXCEEDED')) violated.push('DAILY_DOSE_EXCEEDED')
+    }
+  })
+
+  // R10, R8 e R9, da MUDANÇA #2, na ORDEM EM QUE ELAS SE EXCLUEM. Uma
+  // justificativa presente e curta demais é R10 e não R8: o prescritor
+  // escreveu alguma coisa, ela é que não serve. R8 exige a AUSÊNCIA do campo;
+  // R9 exige a presença dele num item coberto. As três particionam o caso, e é
+  // essa partição que mantém a propriedade de uma regra violada por caso.
+  //
+  // Um plano sem linha em `healthPlanFormularies` é formulário VAZIO: não
+  // cobre nada, e portanto todo item dele exige justificativa.
+  prescription.items.forEach((item, index) => {
+    const medication = medications[index]
+    if (medication === undefined) return
+    const reason = item.substitutionRefusalReason
+    if (reason !== undefined && reason.trim().length < MINIMUM_USEFUL_CHARACTERS) {
+      if (!violated.includes('SUBSTITUTION_REASON_TOO_SHORT')) {
+        violated.push('SUBSTITUTION_REASON_TOO_SHORT')
+      }
+      return
+    }
+    const covered = formulary?.has(medication.activeIngredient) === true
+    if (!covered && reason === undefined) {
+      if (!violated.includes('UNCOVERED_WITHOUT_JUSTIFICATION')) {
+        violated.push('UNCOVERED_WITHOUT_JUSTIFICATION')
+      }
+    }
+    if (covered && reason !== undefined) {
+      if (!violated.includes('UNNECESSARY_SUBSTITUTION_REASON')) {
+        violated.push('UNNECESSARY_SUBSTITUTION_REASON')
+      }
     }
   })
 
@@ -229,6 +297,53 @@ describe('seed', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
+  it('gives every patient a declared health plan', () => {
+    for (const patient of seed.patients) {
+      expect(healthPlanIds, patient.id).toContain(patient.healthPlanId)
+    }
+  })
+
+  it('builds every formulary out of declared plans and declared ingredients', () => {
+    for (const formulary of seed.healthPlanFormularies) {
+      expect(healthPlanIds).toContain(formulary.healthPlanId)
+      for (const ingredient of formulary.coveredActiveIngredients) {
+        expect(ingredientIds, formulary.healthPlanId).toContain(ingredient)
+      }
+      // Ordenada e sem repetição, pela mesma razão que os pares de interação
+      // têm ordem canônica: um formulário com `metformin` duas vezes seria dois
+      // itens para quem conta e um para quem usa `Set`, e as duas
+      // implementações divergiriam por causa do dado.
+      expect([...formulary.coveredActiveIngredients]).toEqual(
+        [...formulary.coveredActiveIngredients].sort(),
+      )
+      expect(new Set(formulary.coveredActiveIngredients).size).toBe(
+        formulary.coveredActiveIngredients.length,
+      )
+    }
+  })
+
+  it('keeps exactly one declared plan without a formulary, and a patient on it', () => {
+    // A metade "plano sem formulário cadastrado" de R8 só existe se o seed
+    // tiver um plano assim E um paciente nele. Sem o paciente, a tabela não
+    // teria como chegar até lá, e o caminho ficaria sem exercício nenhum.
+    const withoutFormulary = seed.healthPlans
+      .map((plan) => plan.id)
+      .filter((id) => !formulariesByPlan.has(id))
+    expect(withoutFormulary).toEqual(['plan-basico'])
+    expect(seed.patients.map((patient) => patient.healthPlanId)).toContain('plan-basico')
+  })
+
+  it('covers every ingredient of the change #1 cases in the plan those cases use', () => {
+    // O TRABALHO QUE O MERGE EXIGIU, assertado em vez de confiado. Os casos de
+    // R7 usam `pat-bruno` e `med-clonazepam-2`; se o plano dele não cobrisse
+    // clonazepam, os cinco passariam a violar TAMBÉM R8 e a asserção de "uma
+    // regra por caso" quebraria. Nenhum dos dois diffs medidos contém esta
+    // linha de seed: ela só passou a ser necessária quando as duas mudanças se
+    // encontraram na `main`.
+    const brunoPlan = patientsById.get('pat-bruno')?.healthPlanId ?? ''
+    expect(formulariesByPlan.get(brunoPlan)).toContain('clonazepam')
+  })
+
   it('uses only declared severities and keeps exactly one that rejects', () => {
     for (const interaction of seed.drugInteractions) {
       expect(['mild', 'moderate', 'severe']).toContain(interaction.severity)
@@ -240,11 +355,12 @@ describe('seed', () => {
 
 describe('conformance table', () => {
   it('holds the pinned number of cases', () => {
-    // Pino literal, nunca desigualdade: uma tabela que encolhesse de 18 para 3
-    // casos continuaria "cobrindo os sete códigos" e passaria verde numa
-    // asserção frouxa. Eram 13 no baseline; a mudança #1 acrescentou cinco.
-    expect(table.cases).toHaveLength(18)
-    expect(new Set(table.cases.map((testCase) => testCase.id)).size).toBe(18)
+    // Pino literal, nunca desigualdade: uma tabela que encolhesse de 26 para 3
+    // casos continuaria "cobrindo os dez códigos" e passaria verde numa
+    // asserção frouxa. Eram 13 no baseline; a mudança #1 acrescentou cinco e a
+    // #2 acrescentou oito.
+    expect(table.cases).toHaveLength(26)
+    expect(new Set(table.cases.map((testCase) => testCase.id)).size).toBe(26)
   })
 
   it('references only seed entities', () => {
@@ -269,21 +385,23 @@ describe('conformance table', () => {
     }
   })
 
-  it('rejects at least once for each of the seven rule codes and never for anything else', () => {
+  it('rejects at least once for each of the ten rule codes and never for anything else', () => {
     const rejected = table.cases.filter((testCase) => testCase.expected.outcome === 'rejected')
     const codes = rejected
       .map((testCase) => testCase.expected.code ?? '')
       .sort((left, right) => left.localeCompare(right))
     // R6 tem duas condições e um código só, então aparece duas vezes. R7 tem
     // três recusas — sem autorização, auto-autorizada e a fronteira de 31
-    // dias — e também um código só. A lista literal é o pino; o `Set` é o que
-    // prova que nenhum código fora dos sete apareceu.
+    // dias — e também um código só. R8 tem duas — item fora do formulário e
+    // plano sem formulário nenhum. A lista literal é o pino; o `Set` é o que
+    // prova que nenhum código fora dos dez apareceu.
     expect(codes).toEqual(
       [
         ...RULE_CODES,
         'RENEWAL_WINDOW_EXPIRED',
         'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED',
         'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED',
+        'UNCOVERED_WITHOUT_JUSTIFICATION',
       ].sort(),
     )
     expect(new Set(codes)).toEqual(new Set(RULE_CODES))
@@ -306,7 +424,57 @@ describe('conformance table', () => {
       'boundary-daily-dose-exactly-at-the-limit: accepted',
       'boundary-duration-exactly-at-the-limit: accepted',
       'boundary-renewal-on-the-last-day-of-the-window: accepted',
+      'boundary-substitution-reason-exactly-at-the-minimum: accepted',
+      'boundary-substitution-reason-padded-to-the-minimum: accepted',
     ])
+  })
+
+  it('writes the justifications at exactly the lengths the boundaries claim', () => {
+    // As fronteiras de R10 só valem se os textos tiverem o tamanho que o nome
+    // do caso promete. Um caractere a mais no de 19 e o caso passaria a testar
+    // o de 20 — e os dois continuariam verdes, medindo a mesma coisa duas
+    // vezes. É o modo de falha "o teste passou por outro motivo" aplicado a
+    // uma fixture.
+    const reasonOf = (id: string): string => {
+      const found = table.cases.find((testCase) => testCase.id === id)
+      if (found === undefined) throw new Error(`${id} is not in the table`)
+      const reason = prescriptionOf(found).items[0]?.substitutionRefusalReason
+      if (reason === undefined) throw new Error(`${id} carries no substitution refusal reason`)
+      return reason
+    }
+
+    expect(reasonOf('rejected-substitution-reason-too-short')).toHaveLength(
+      MINIMUM_USEFUL_CHARACTERS - 1,
+    )
+    expect(reasonOf('boundary-substitution-reason-exactly-at-the-minimum')).toHaveLength(
+      MINIMUM_USEFUL_CHARACTERS,
+    )
+
+    const padded = reasonOf('boundary-substitution-reason-padded-to-the-minimum')
+    expect(padded.length).toBeGreaterThan(MINIMUM_USEFUL_CHARACTERS)
+    expect(padded.trim()).toHaveLength(MINIMUM_USEFUL_CHARACTERS)
+
+    expect(reasonOf('accepted-uncovered-with-a-justification').length).toBeGreaterThan(
+      MINIMUM_USEFUL_CHARACTERS,
+    )
+  })
+
+  it('exercises both halves of R8: an uncovered item and a plan with no formulary', () => {
+    // As duas metades têm o mesmo código, e um `Set` de códigos não as
+    // distingue. Esta asserção nomeia as duas pelo id, e a segunda só é
+    // alcançável porque o seed tem um plano sem formulário E um paciente nele.
+    const uncovered = table.cases.find(
+      (testCase) => testCase.id === 'rejected-uncovered-without-justification',
+    )
+    const noFormulary = table.cases.find(
+      (testCase) => testCase.id === 'rejected-patient-plan-without-a-formulary',
+    )
+
+    expect(uncovered?.expected.code).toBe('UNCOVERED_WITHOUT_JUSTIFICATION')
+    expect(noFormulary?.expected.code).toBe('UNCOVERED_WITHOUT_JUSTIFICATION')
+
+    const patientOfTheSecond = patientsById.get(prescriptionOf(noFormulary as Case).patientId)
+    expect(formulariesByPlan.has(patientOfTheSecond?.healthPlanId ?? '')).toBe(false)
   })
 
   it('makes every rejection case violate exactly one rule', () => {

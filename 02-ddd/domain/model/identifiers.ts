@@ -52,6 +52,7 @@ export type PractitionerId = Identifier<'Practitioner'>
 export type MedicationId = Identifier<'Medication'>
 export type ActiveIngredientId = Identifier<'ActiveIngredient'>
 export type PrescriptionId = Identifier<'Prescription'>
+export type HealthPlanId = Identifier<'HealthPlan'>
 
 // Tipo e valor com o mesmo nome: `PatientId` é o tipo na assinatura e
 // `PatientId.of` é o construtor na chamada. É a ergonomia que faz a identidade
@@ -67,3 +68,4 @@ export const ActiveIngredientId = {
 export const PrescriptionId = {
   of: (raw: string): PrescriptionId => identifier('Prescription', raw),
 }
+export const HealthPlanId = { of: (raw: string): HealthPlanId => identifier('HealthPlan', raw) }

@@ -17,9 +17,27 @@
 // um segundo conceito ("tentativa de prescrição"), que a linguagem ubíqua deste
 // domínio não tem — e inventá-lo para ter o que gravar seria deixar a
 // persistência escolher o modelo.
-import type { ActiveIngredientId, MedicationId, PractitionerId } from '../model/identifiers.ts'
+import type {
+  ActiveIngredientId,
+  HealthPlanId,
+  MedicationId,
+  PractitionerId,
+} from '../model/identifiers.ts'
 
-/** Os sete códigos do `docs/linguagem-ubiqua.md`, exatamente como lá. */
+/**
+ * Os dez códigos do `docs/linguagem-ubiqua.md`, exatamente como lá.
+ *
+ * Seis são do baseline. R7 é a MUDANÇA #1, a aberta, da §6.2 do spec. R8, R9 e
+ * R10 são a MUDANÇA #2, a lacrada e sorteada — as duas saíram da mesma tag
+ * `baseline` e só se encontram aqui, na `main`.
+ *
+ * SOBRE A NUMERAÇÃO. O texto lacrado de `docs/mudancas-lacradas/b.md` numera
+ * as três regras dele como R7, R8 e R9, porque foi escrito antes de existir
+ * uma linha de implementação, quando R7 ainda estava livre. Elas entraram no
+ * código deslocadas de um para não colidir com a mudança #1. Os CÓDIGOS — que
+ * são o que `fixtures/conformance.json` compara entre as duas arquiteturas —
+ * são os do texto lacrado, letra por letra.
+ */
 export type RejectionCode =
   | 'ALLERGY_CONFLICT'
   | 'DRUG_INTERACTION'
@@ -28,6 +46,9 @@ export type RejectionCode =
   | 'DAILY_DOSE_EXCEEDED'
   | 'RENEWAL_WINDOW_EXPIRED'
   | 'SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED'
+  | 'UNCOVERED_WITHOUT_JUSTIFICATION'
+  | 'UNNECESSARY_SUBSTITUTION_REASON'
+  | 'SUBSTITUTION_REASON_TOO_SHORT'
 
 export class PrescriptionRejected extends Error {
   readonly code: RejectionCode
@@ -92,6 +113,44 @@ export class PrescriptionRejected extends Error {
   /** R6, nas suas duas metades — fora da janela, e qualquer item controlado. */
   static renewalWindowExpired(reason: string): PrescriptionRejected {
     return new PrescriptionRejected('RENEWAL_WINDOW_EXPIRED', reason)
+  }
+
+  /** R8 — fora do formulário do plano e sem justificativa de não-substituição. */
+  static uncoveredWithoutJustification(
+    medication: MedicationId,
+    ingredient: ActiveIngredientId,
+    healthPlan: HealthPlanId,
+  ): PrescriptionRejected {
+    return new PrescriptionRejected(
+      'UNCOVERED_WITHOUT_JUSTIFICATION',
+      `${medication} (${ingredient}) is outside the formulary of ${healthPlan} and carries no ` +
+        'substitution refusal reason',
+    )
+  }
+
+  /**
+   * R9 — justificativa num item que o formulário cobre.
+   *
+   * Recusar parece severo e é o requisito: justificativa sem o que justificar é
+   * ruído no prontuário, e um prontuário cheio de justificativas vazias é um
+   * prontuário em que a justificativa que importa não é encontrada.
+   */
+  static unnecessarySubstitutionReason(
+    medication: MedicationId,
+    healthPlan: HealthPlanId,
+  ): PrescriptionRejected {
+    return new PrescriptionRejected(
+      'UNNECESSARY_SUBSTITUTION_REASON',
+      `${medication} is covered by ${healthPlan}; a substitution refusal reason has nothing to justify`,
+    )
+  }
+
+  /** R10 — justificativa curta demais para ser justificativa. */
+  static substitutionReasonTooShort(length: number, minimum: number): PrescriptionRejected {
+    return new PrescriptionRejected(
+      'SUBSTITUTION_REASON_TOO_SHORT',
+      `a substitution refusal reason of ${length} useful characters is below the ${minimum} required`,
+    )
   }
 
   /**

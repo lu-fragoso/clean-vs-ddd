@@ -19,11 +19,13 @@ import { Dosage } from './dosage.ts'
 import { DrugInteractionCatalogue } from './drug-interaction.ts'
 import {
   ActiveIngredientId,
+  HealthPlanId,
   MedicationId,
   PatientId,
   PractitionerId,
   PrescriptionId,
 } from './identifiers.ts'
+import { HealthPlanFormulary } from './health-plan-formulary.ts'
 import { Medication } from './medication.ts'
 import { Patient } from './patient.ts'
 import { Practitioner } from './practitioner.ts'
@@ -74,11 +76,20 @@ function contextWithThreshold(aboveDurationDays: number): PrescribingContext {
       id: PatientId.of('pat-bruno'),
       name: 'Bruno Teixeira',
       allergies: [],
+      healthPlanId: HealthPlanId.of('plan-pleno'),
     }),
     prescriber,
     medications: [clonazepam, metformin],
     interactions: SevereInteractionPolicy.over(DrugInteractionCatalogue.of([])),
     secondPrescriber: SecondPrescriberPolicy.aboveDays(aboveDurationDays),
+    // O formulário cobre os dois medicamentos deste arquivo. R8, R9 e R10
+    // vieram com a mudança #2 e têm spec próprio; aqui elas precisam estar
+    // fora do caminho, ou os testes de R7 falhariam por uma regra que não é a
+    // deles.
+    formulary: HealthPlanFormulary.of(HealthPlanId.of('plan-pleno'), [
+      ActiveIngredientId.of('clonazepam'),
+      ActiveIngredientId.of('metformin'),
+    ]),
   })
 }
 
@@ -96,6 +107,7 @@ function orderFor(
       {
         medicationId: medication.id,
         dosage: Dosage.of({ amount: 2, unit: 'mg', frequencyPerDay: 1, durationDays }),
+        substitutionRefusalReason: null,
       },
     ],
     ...(authorization === undefined ? {} : { authorization }),

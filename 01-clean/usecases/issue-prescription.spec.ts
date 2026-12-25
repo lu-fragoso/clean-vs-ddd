@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest'
 import { Crm } from '../entities/crm.ts'
 import { DrugInteraction, DrugInteractionIndex } from '../entities/drug-interaction.ts'
+import { HealthPlanFormulary, type HealthPlanId } from '../entities/health-plan.ts'
 import { Medication, type MedicationId } from '../entities/medication.ts'
 import { Patient, type PatientId } from '../entities/patient.ts'
 import { Practitioner, type PractitionerId } from '../entities/practitioner.ts'
@@ -20,6 +21,7 @@ import { SecondPrescriberPolicy } from '../entities/second-prescriber-policy.ts'
 import { UnknownReferenceError } from './errors.ts'
 import { IssuePrescriptionUseCase } from './issue-prescription.ts'
 import type { DrugInteractionRepository } from './ports/drug-interaction-repository.ts'
+import type { HealthPlanFormularyRepository } from './ports/health-plan-formulary-repository.ts'
 import type { IdentifierGenerator } from './ports/identifier-generator.ts'
 import type { MedicationRepository } from './ports/medication-repository.ts'
 import type { PatientRepository } from './ports/patient-repository.ts'
@@ -65,6 +67,19 @@ class RecordingPrescriptionRepository implements PrescriptionRepository {
   }
 }
 
+/**
+ * O dublê da *port* nova. Ele devolve `null` para qualquer plano que não esteja
+ * na lista, que é exatamente o que a implementação real faz com um plano sem
+ * formulário cadastrado — e é assim que o teste exercita a tradução que o caso
+ * de uso faz dessa ausência.
+ */
+class StubHealthPlanFormularyRepository implements HealthPlanFormularyRepository {
+  constructor(private readonly rows: readonly HealthPlanFormulary[]) {}
+  async findByPlan(healthPlanId: HealthPlanId): Promise<HealthPlanFormulary | null> {
+    return this.rows.find((row) => row.healthPlanId === healthPlanId) ?? null
+  }
+}
+
 class CountingIdentifierGenerator implements IdentifierGenerator {
   private issued = 0
   async nextPrescriptionId(): Promise<PrescriptionId> {
@@ -99,8 +114,8 @@ function buildUseCase(): {
   const prescriptions = new RecordingPrescriptionRepository()
   const assembler = new PrescriptionAssembler(
     new StubPatientRepository([
-      new Patient('pat-bruno', 'Bruno Teixeira', []),
-      new Patient('pat-ana', 'Ana Ribeiro', ['amoxicillin']),
+      new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'),
+      new Patient('pat-ana', 'Ana Ribeiro', ['amoxicillin'], 'plan-pleno'),
     ]),
     new StubMedicationRepository([METFORMIN, AMOXICILLIN]),
     new StubPractitionerRepository([
@@ -115,6 +130,11 @@ function buildUseCase(): {
     ),
     prescriptions,
     new SecondPrescriberPolicy(30),
+    new StubHealthPlanFormularyRepository([
+      // Cobre os dois medicamentos deste arquivo: R8, R9 e R10 têm spec
+      // próprio, e aqui elas precisam estar fora do caminho.
+      new HealthPlanFormulary('plan-pleno', ['metformin', 'amoxicillin']),
+    ]),
   )
   return { useCase, prescriptions }
 }

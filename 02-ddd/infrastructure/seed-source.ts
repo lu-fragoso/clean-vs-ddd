@@ -15,8 +15,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Crm } from '../domain/model/crm.ts'
 import { DrugInteraction, DrugInteractionCatalogue } from '../domain/model/drug-interaction.ts'
+import { HealthPlanFormulary } from '../domain/model/health-plan-formulary.ts'
 import {
   ActiveIngredientId,
+  HealthPlanId,
   MedicationId,
   PatientId,
   PractitionerId,
@@ -47,10 +49,15 @@ interface RawSeed {
     readonly pair: readonly [string, string]
     readonly severity: string
   }>
+  readonly healthPlanFormularies: ReadonlyArray<{
+    readonly healthPlanId: string
+    readonly coveredActiveIngredients: readonly string[]
+  }>
   readonly patients: ReadonlyArray<{
     readonly id: string
     readonly name: string
     readonly allergies: readonly string[]
+    readonly healthPlanId: string
   }>
   readonly practitioners: ReadonlyArray<{
     readonly id: string
@@ -75,6 +82,17 @@ export class SeedSource {
     readonly interactions: DrugInteractionCatalogue,
     readonly renewalPolicy: RenewalPolicy,
     readonly secondPrescriberPolicy: SecondPrescriberPolicy,
+    /**
+     * Os formulários, por plano.
+     *
+     * UM PLANO SEM LINHA NO SEED NÃO APARECE AQUI, e essa ausência é
+     * significativa: ela é o que o repositório devolve como `null` e o que a
+     * camada de aplicação traduz em `HealthPlanFormulary.empty(...)`.
+     * Preencher o mapa com formulários vazios para todos os planos
+     * declarados apagaria a diferença entre "cobre nada" e "não foi
+     * cadastrado", e a regra deixaria de poder ser exercitada.
+     */
+    readonly formularies: ReadonlyMap<string, HealthPlanFormulary>,
   ) {}
 
   /**
@@ -95,6 +113,7 @@ export class SeedSource {
           id: PatientId.of(patient.id),
           name: patient.name,
           allergies: patient.allergies.map((allergy) => ActiveIngredientId.of(allergy)),
+          healthPlanId: HealthPlanId.of(patient.healthPlanId),
         }),
       ]),
     )
@@ -136,6 +155,18 @@ export class SeedSource {
       ),
     )
 
+    const formularies = new Map<string, HealthPlanFormulary>(
+      raw.healthPlanFormularies.map((formulary) => [
+        formulary.healthPlanId,
+        HealthPlanFormulary.of(
+          HealthPlanId.of(formulary.healthPlanId),
+          formulary.coveredActiveIngredients.map((ingredient) =>
+            ActiveIngredientId.of(ingredient),
+          ),
+        ),
+      ]),
+    )
+
     return new SeedSource(
       patients,
       practitioners,
@@ -143,6 +174,7 @@ export class SeedSource {
       interactions,
       RenewalPolicy.ofDays(raw.policy.renewalValidityWindowDays),
       SecondPrescriberPolicy.aboveDays(raw.policy.secondPrescriberAuthorizationAboveDays),
+      formularies,
     )
   }
 }

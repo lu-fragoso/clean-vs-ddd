@@ -28,6 +28,7 @@ import {
 import { PrescribedMedication } from '../../domain/model/prescribed-medication.ts'
 import { Prescription } from '../../domain/model/prescription.ts'
 import { PrescriptionDate } from '../../domain/model/prescription-date.ts'
+import { SubstitutionRefusalReason } from '../../domain/model/substitution-refusal-reason.ts'
 import { PrescriptionItem } from '../../domain/model/prescription-item.ts'
 import { SecondPrescriberAuthorization } from '../../domain/model/second-prescriber-authorization.ts'
 import type { PrescriptionRepository } from '../../domain/repositories/prescription-repository.ts'
@@ -57,6 +58,7 @@ interface PrescriptionItemRow {
   readonly unit: string
   readonly frequency_per_day: number
   readonly duration_days: number
+  readonly substitution_refusal_reason: string | null
 }
 
 /** Uma linha que o modelo não consegue aceitar é DEFEITO, não recusa clínica. */
@@ -167,8 +169,8 @@ export class PostgresPrescriptionRepository implements PrescriptionRepository {
           `INSERT INTO ddd.prescription_items
              (prescription_id, position, medication_id, active_ingredient, controlled,
               max_daily_dose, max_duration_days, medication_unit,
-              amount, unit, frequency_per_day, duration_days)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+              amount, unit, frequency_per_day, duration_days, substitution_refusal_reason)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
           [
             prescription.id,
             position,
@@ -182,6 +184,10 @@ export class PostgresPrescriptionRepository implements PrescriptionRepository {
             item.dosage.unit,
             item.dosage.frequencyPerDay,
             item.dosage.durationDays,
+            // O texto já aparado, que é o que o objeto de valor guarda. Gravar
+            // o cru traria os espaços de volta na leitura e faria a mesma
+            // justificativa ter duas formas no banco.
+            item.substitutionRefusalReason?.text ?? null,
           ],
         )
       }
@@ -207,7 +213,8 @@ export class PostgresPrescriptionRepository implements PrescriptionRepository {
 
     const itemRows = await this.pool.query<PrescriptionItemRow>(
       `SELECT medication_id, active_ingredient, controlled, max_daily_dose, max_duration_days,
-              medication_unit, amount, unit, frequency_per_day, duration_days
+              medication_unit, amount, unit, frequency_per_day, duration_days,
+              substitution_refusal_reason
          FROM ddd.prescription_items
         WHERE prescription_id = $1
         ORDER BY position`,
@@ -235,6 +242,16 @@ export class PostgresPrescriptionRepository implements PrescriptionRepository {
           frequencyPerDay: itemRow.frequency_per_day,
           durationDays: itemRow.duration_days,
         }),
+        // `reconstitute` E NÃO `of`, e a diferença é a mesma que separa
+        // `Prescription.reconstitute` de `Prescription.issue`: R10 compara o
+        // texto com um mínimo que vive no CÓDIGO e não na linha. Reavaliá-la
+        // na leitura faria uma receita aceita em março deixar de poder ser
+        // LIDA em abril se o mínimo subisse. R3 e R5 continuam sendo
+        // reavaliadas logo acima porque os limites delas estão gravados na
+        // própria linha, e por isso não mudam debaixo da receita.
+        itemRow.substitution_refusal_reason === null
+          ? null
+          : SubstitutionRefusalReason.reconstitute(itemRow.substitution_refusal_reason),
       ),
     )
 

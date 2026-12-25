@@ -1,10 +1,14 @@
 import type { DrugInteractionIndex } from './drug-interaction.ts'
+import type { HealthPlanFormulary } from './health-plan.ts'
+import { SubstitutionRefusalReason } from './substitution-refusal-reason.ts'
 import type { Prescription } from './prescription.ts'
 import { ruleViolation, type RuleViolation } from './rule-violation.ts'
 import type { SecondPrescriberPolicy } from './second-prescriber-policy.ts'
 
 /**
  * As seis regras de emissão (R1 a R5 e R7), compostas.
+ * As regras de emissão — R1 a R5 do baseline, mais R8, R9 e R10 da mudança #2
+ * —, compostas.
  *
  * Nenhum predicado é reimplementado aqui: cada um deles pertence à entidade que
  * tem o dado, e esta classe apenas os aplica numa ordem declarada. Se a
@@ -37,17 +41,81 @@ export class PrescriptionRules {
      * esperado e inofensivo do limiar pré-registrado.
      */
     private readonly secondPrescriber: SecondPrescriberPolicy,
+    /**
+     * O formulário do plano do paciente, JÁ RESOLVIDO.
+     *
+     * Ele entra pelo mesmo caminho que o índice de interações: dado de
+     * referência que o caso de uso busca pela *port* e entrega pronto. É o que
+     * mantém esta classe síncrona e sem conhecer repositório nenhum — e
+     * `clean-entities-are-pure` quebraria o build se ela conhecesse.
+     *
+     * ELE NUNCA É `null`. Um plano sem formulário cadastrado chega aqui como
+     * `HealthPlanFormulary.empty(...)`, com esse nome, resolvido pelo caso de
+     * uso. `null` aqui obrigaria a regra a decidir o que fazer com uma
+     * ausência de carregamento, que é decisão de quem carrega.
+     */
+    private readonly formulary: HealthPlanFormulary,
   ) {}
 
   firstViolation(prescription: Prescription): RuleViolation | null {
     return (
+      this.substitutionReasonTooShort(prescription) ??
       this.allergyConflict(prescription) ??
       this.controlledLicense(prescription) ??
+      this.formularyCoverage(prescription) ??
       this.maxDuration(prescription) ??
       this.dailyDose(prescription) ??
       this.severeInteraction(prescription) ??
       this.secondPrescriberAuthorization(prescription)
     )
+  }
+
+  /**
+   * R10 — justificativa curta demais para ser justificativa.
+   *
+   * Primeira da ordem porque é a única que fala do PEDIDO e não da receita:
+   * uma justificativa que não serve é um dado malformado, e perguntar se o
+   * item precisava dela depois de saber que ela não serve inverteria a
+   * leitura. A tabela de conformidade garante que todo caso de recusa viola
+   * exatamente uma regra, então nenhum número publicado depende desta ordem.
+   */
+  private substitutionReasonTooShort(prescription: Prescription): RuleViolation | null {
+    for (const item of prescription.items) {
+      const reason = item.substitutionRefusalReason
+      if (reason === null || reason.isLongEnough()) continue
+      return ruleViolation(
+        'SUBSTITUTION_REASON_TOO_SHORT',
+        `a substitution refusal reason of ${reason.usefulLength} useful characters is below the ${SubstitutionRefusalReason.MINIMUM_USEFUL_CHARACTERS} required`,
+      )
+    }
+    return null
+  }
+
+  /**
+   * R8 e R9 — a cobertura do formulário do plano, item a item.
+   *
+   * AS DUAS SÃO A MESMA PERGUNTA VISTA DOS DOIS LADOS, e por isso estão no
+   * mesmo laço: um item fora do formulário precisa de justificativa, e um item
+   * dentro dele não pode trazer uma. Separá-las em dois laços sobre a mesma
+   * lista deixaria quem lê sem ver que elas particionam o caso.
+   */
+  private formularyCoverage(prescription: Prescription): RuleViolation | null {
+    for (const item of prescription.items) {
+      const covered = this.formulary.covers(item.medication.activeIngredient)
+      if (!covered && !item.hasSubstitutionRefusalReason()) {
+        return ruleViolation(
+          'UNCOVERED_WITHOUT_JUSTIFICATION',
+          `${item.medication.id} (${item.medication.activeIngredient}) is outside the formulary of ${this.formulary.healthPlanId} and carries no substitution refusal reason`,
+        )
+      }
+      if (covered && item.hasSubstitutionRefusalReason()) {
+        return ruleViolation(
+          'UNNECESSARY_SUBSTITUTION_REASON',
+          `${item.medication.id} is covered by ${this.formulary.healthPlanId}; a substitution refusal reason has nothing to justify`,
+        )
+      }
+    }
+    return null
   }
 
   /** R1 — princípio ativo do item nas alergias do paciente. */

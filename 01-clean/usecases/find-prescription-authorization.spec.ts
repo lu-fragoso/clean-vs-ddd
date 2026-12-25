@@ -40,10 +40,10 @@ const CLONAZEPAM = new Medication(
 function prescriptionOf(authorization: SecondPrescriberAuthorization | null): Prescription {
   return new Prescription(
     'presc-0001',
-    new Patient('pat-bruno', 'Bruno Teixeira', []),
+    new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'),
     new Practitioner('prac-silva', 'Dra. Helena Silva', Crm.parse('CRM/MG 112233'), true),
     PrescriptionDate.fromIso('2026-03-01'),
-    [new PrescriptionItem(CLONAZEPAM, new Dosage(2, 'mg', 1, 45))],
+    [new PrescriptionItem(CLONAZEPAM, new Dosage(2, 'mg', 1, 45), null)],
     authorization,
   )
 }

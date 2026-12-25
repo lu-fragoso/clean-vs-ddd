@@ -2,6 +2,7 @@ import { Dosage } from '../entities/dosage.ts'
 import { Prescription, PrescriptionItem } from '../entities/prescription.ts'
 import { PrescriptionDate } from '../entities/prescription-date.ts'
 import { SecondPrescriberAuthorization } from '../entities/second-prescriber-authorization.ts'
+import { SubstitutionRefusalReason } from '../entities/substitution-refusal-reason.ts'
 import type { IssuePrescriptionCommand } from './commands.ts'
 import { UnknownReferenceError } from './errors.ts'
 import type { IdentifierGenerator } from './ports/identifier-generator.ts'
@@ -50,6 +51,18 @@ export class PrescriptionAssembler {
             input.dosage.frequencyPerDay,
             input.dosage.durationDays,
           ),
+          // AUSENTE É AUSENTE; PRESENTE VIRA OBJETO DE VALOR. `undefined` e
+          // `null` são as duas formas que um corpo JSON tem de dizer "não há
+          // justificativa"; qualquer outra coisa é uma tentativa de
+          // justificar, e R10 decide se ela serve. `''` e `'   '` são
+          // tentativas que não servem, e tratá-las como ausência faria o
+          // pedido ser recusado por R8 — "sem justificativa" — quando o que
+          // houve foi uma justificativa vazia. Os dois casos têm código
+          // próprio de propósito.
+          input.substitutionRefusalReason === undefined ||
+          input.substitutionRefusalReason === null
+            ? null
+            : new SubstitutionRefusalReason(input.substitutionRefusalReason),
         ),
       )
     }

@@ -80,5 +80,31 @@ CREATE TABLE IF NOT EXISTS ddd.prescription_items (
   unit              text    NOT NULL,
   frequency_per_day integer NOT NULL,
   duration_days     integer NOT NULL,
+  -- O dado persistido novo da MUDANÇA #2: a justificativa de
+  -- não-substituição, `NULL` na imensa maioria dos itens. Ela é a RAZÃO PELA
+  -- QUAL a prescrição foi aceita quando o item está fora do formulário do
+  -- plano do paciente, e é o que um auditor vai querer ler depois — não um
+  -- campo de conveniência.
+  --
+  -- O FORMULÁRIO NÃO TEM TABELA AQUI, e a ausência é a modelagem: ele é dado
+  -- de um TERCEIRO, consultado na emissão, e o que a receita registra é o
+  -- resultado da consulta. Copiá-lo para dentro da prescrição, como se faz
+  -- com os limites do medicamento, guardaria centenas de princípios ativos
+  -- para responder a uma pergunta já respondida.
+  substitution_refusal_reason text NULL,
   PRIMARY KEY (prescription_id, position)
 );
+
+-- A MUDANÇA #2 ACRESCENTOU UMA COLUNA, pelo mesmo motivo e com a mesma
+-- limitação das duas da mudança #1: `CREATE TABLE IF NOT EXISTS` não toca uma
+-- tabela que já existe, e um volume do compose criado antes deste commit
+-- precisa do `ALTER`. Ele é idempotente.
+--
+-- ESTA LINHA É TRABALHO QUE O MERGE EXIGIU e que nenhum dos dois diffs medidos
+-- contém: a mudança #2 foi implementada a partir da tag `baseline`, onde a
+-- persistência ainda era em memória, e a troca de infraestrutura foi medida a
+-- partir da mesma tag, onde a justificativa ainda não existia. As duas só se
+-- encontram aqui. O mesmo aconteceu com a autorização de segundo prescritor,
+-- e `medicao/README.md` declara os dois casos.
+ALTER TABLE ddd.prescription_items
+  ADD COLUMN IF NOT EXISTS substitution_refusal_reason text NULL;

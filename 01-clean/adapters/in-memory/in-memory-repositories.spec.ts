@@ -23,7 +23,7 @@ import { InMemoryPrescriptionRepository } from './in-memory-prescription-reposit
 describe('patient repository', () => {
   it('builds a patient whose allergy predicate already answers', async () => {
     const repository = new InMemoryPatientRepository([
-      { id: 'pat-ana', name: 'Ana Ribeiro', allergies: ['amoxicillin'] },
+      { id: 'pat-ana', name: 'Ana Ribeiro', allergies: ['amoxicillin'], healthPlanId: 'plan-essencial' },
     ])
 
     const patient = await repository.findById('pat-ana')
@@ -117,7 +117,7 @@ describe('prescription repository', () => {
     const repository = new InMemoryPrescriptionRepository()
     const prescription = new Prescription(
       'presc-0001',
-      new Patient('pat-bruno', 'Bruno Teixeira', []),
+      new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'),
       new Practitioner('prac-silva', 'Dra. Helena Silva', Crm.parse('CRM/MG 112233'), true),
       PrescriptionDate.fromIso('2026-03-01'),
       [] as readonly PrescriptionItem[],

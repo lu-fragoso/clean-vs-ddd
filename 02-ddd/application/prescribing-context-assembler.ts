@@ -19,10 +19,13 @@ import { MedicationId, PatientId, PractitionerId } from '../domain/model/identif
 import { PrescribingContext } from '../domain/model/prescribing-context.ts'
 import { PrescriptionDate } from '../domain/model/prescription-date.ts'
 import { SecondPrescriberAuthorization } from '../domain/model/second-prescriber-authorization.ts'
+import { HealthPlanFormulary } from '../domain/model/health-plan-formulary.ts'
+import { SubstitutionRefusalReason } from '../domain/model/substitution-refusal-reason.ts'
 import { SevereInteractionPolicy } from '../domain/services/severe-interaction-policy.ts'
 import type { SecondPrescriberPolicy } from '../domain/model/second-prescriber-policy.ts'
 import type { PrescriptionLine } from '../domain/model/prescription.ts'
 import type { DrugInteractionRepository } from '../domain/repositories/drug-interaction-repository.ts'
+import type { HealthPlanFormularyRepository } from '../domain/repositories/health-plan-formulary-repository.ts'
 import type { MedicationRepository } from '../domain/repositories/medication-repository.ts'
 import type { PatientRepository } from '../domain/repositories/patient-repository.ts'
 import type { PractitionerRepository } from '../domain/repositories/practitioner-repository.ts'
@@ -50,6 +53,7 @@ export class PrescribingContextAssembler {
      * a infraestrutura.
      */
     private readonly secondPrescriber: SecondPrescriberPolicy,
+    private readonly formularies: HealthPlanFormularyRepository,
   ) {}
 
   async assemble(command: IssuePrescriptionCommand): Promise<AssembledPrescription> {
@@ -79,11 +83,34 @@ export class PrescribingContextAssembler {
 
     const catalogue = await this.interactions.catalogue()
 
+    // A PORTA NOVA DESTA MUDANÇA, e a tradução da ausência num lugar só.
+    //
+    // O repositório devolve `null` quando o plano não tem formulário
+    // cadastrado — "não existe" é resposta legítima de um repositório. O que
+    // fazer com essa ausência é decisão de domínio, está no requisito, e por
+    // isso ela vira `HealthPlanFormulary.empty(...)`, com esse nome: plano sem
+    // formulário é formulário VAZIO, e portanto tudo exige justificativa. Um
+    // `?? new Set()` aqui esconderia uma regra atrás de um valor padrão.
+    const formulary =
+      (await this.formularies.findByPlan(patient.healthPlanId)) ??
+      HealthPlanFormulary.empty(patient.healthPlanId)
+
     return {
       issuedOn: PrescriptionDate.parse(command.issuedOn),
       lines: command.items.map((item) => ({
         medicationId: MedicationId.of(item.medicationId),
         dosage: Dosage.of(item.dosage),
+        // AUSENTE É AUSENTE; PRESENTE PASSA PELO OBJETO DE VALOR. `undefined`
+        // e `null` são as duas formas que um corpo JSON tem de dizer "não há
+        // justificativa"; qualquer outra coisa é uma tentativa de justificar, e
+        // R10 decide se ela serve. `''` e `'   '` são tentativas que não
+        // servem, e tratá-las como ausência faria o pedido ser recusado por R8
+        // — "sem justificativa" — quando o que houve foi uma justificativa
+        // vazia. Os dois casos têm código próprio de propósito.
+        substitutionRefusalReason:
+          item.substitutionRefusalReason === undefined || item.substitutionRefusalReason === null
+            ? null
+            : SubstitutionRefusalReason.of(item.substitutionRefusalReason),
       })),
       context: PrescribingContext.of({
         patient,
@@ -91,6 +118,7 @@ export class PrescribingContextAssembler {
         medications: found,
         interactions: SevereInteractionPolicy.over(catalogue),
         secondPrescriber: this.secondPrescriber,
+        formulary,
       }),
       authorization: await this.authorizationOf(command),
     }

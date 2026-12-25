@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { PrescriptionController } from '../adapters/http/prescription-controller.ts'
 import { InMemoryDrugInteractionRepository } from '../adapters/in-memory/in-memory-drug-interaction-repository.ts'
+import { InMemoryHealthPlanFormularyRepository } from '../adapters/in-memory/in-memory-health-plan-formulary-repository.ts'
 import { InMemoryMedicationRepository } from '../adapters/in-memory/in-memory-medication-repository.ts'
 import { InMemoryPatientRepository } from '../adapters/in-memory/in-memory-patient-repository.ts'
 import { InMemoryPractitionerRepository } from '../adapters/in-memory/in-memory-practitioner-repository.ts'
@@ -15,6 +16,7 @@ import { SecondPrescriberPolicy } from '../entities/second-prescriber-policy.ts'
 import { FindPrescriptionAuthorizationUseCase } from '../usecases/find-prescription-authorization.ts'
 import { IssuePrescriptionUseCase } from '../usecases/issue-prescription.ts'
 import type { DrugInteractionRepository } from '../usecases/ports/drug-interaction-repository.ts'
+import type { HealthPlanFormularyRepository } from '../usecases/ports/health-plan-formulary-repository.ts'
 import type { IdentifierGenerator } from '../usecases/ports/identifier-generator.ts'
 import type { MedicationRepository } from '../usecases/ports/medication-repository.ts'
 import type { PatientRepository } from '../usecases/ports/patient-repository.ts'
@@ -25,6 +27,7 @@ import { RenewPrescriptionUseCase } from '../usecases/renew-prescription.ts'
 import { seedFilePath } from './configuration.ts'
 import {
   DRUG_INTERACTION_REPOSITORY,
+  HEALTH_PLAN_FORMULARY_REPOSITORY,
   IDENTIFIER_GENERATOR,
   MEDICATION_REPOSITORY,
   PATIENT_REPOSITORY,
@@ -96,6 +99,16 @@ import { readSeedFile } from './seed-file-reader.ts'
       // A ÚNICA PORTA QUE ESCREVE, e portanto a coisa que a troca de
       // infraestrutura troca. `REPOSITORY=memory|postgres`, memória por
       // padrão; a decisão mora em `repository-selection.ts`, deste mesmo anel.
+      // A PORTA DE SAÍDA NOVA da mudança #2. Ela lê o seed como as outras
+      // quatro de referência: o formulário é dado compartilhado pelas duas
+      // arquiteturas, e trocá-lo por uma chamada de rede mediria
+      // infraestrutura em vez de arquitetura.
+      provide: HEALTH_PLAN_FORMULARY_REPOSITORY,
+      useFactory: (seed: SeedData): HealthPlanFormularyRepository =>
+        new InMemoryHealthPlanFormularyRepository(seed.healthPlanFormularies),
+      inject: [SEED_DATA],
+    },
+    {
       provide: PRESCRIPTION_REPOSITORY,
       useFactory: (
         patients: PatientRepository,
@@ -149,13 +162,21 @@ import { readSeedFile } from './seed-file-reader.ts'
         interactions: DrugInteractionRepository,
         prescriptions: PrescriptionRepository,
         secondPrescriber: SecondPrescriberPolicy,
+        formularies: HealthPlanFormularyRepository,
       ): IssuePrescriptionUseCase =>
-        new IssuePrescriptionUseCase(assembler, interactions, prescriptions, secondPrescriber),
+        new IssuePrescriptionUseCase(
+          assembler,
+          interactions,
+          prescriptions,
+          secondPrescriber,
+          formularies,
+        ),
       inject: [
         PRESCRIPTION_ASSEMBLER,
         DRUG_INTERACTION_REPOSITORY,
         PRESCRIPTION_REPOSITORY,
         SECOND_PRESCRIBER_POLICY,
+        HEALTH_PLAN_FORMULARY_REPOSITORY,
       ],
     },
     {
@@ -172,6 +193,7 @@ import { readSeedFile } from './seed-file-reader.ts'
         prescriptions: PrescriptionRepository,
         renewalPolicy: RenewalPolicy,
         secondPrescriber: SecondPrescriberPolicy,
+        formularies: HealthPlanFormularyRepository,
       ): RenewPrescriptionUseCase =>
         new RenewPrescriptionUseCase(
           assembler,
@@ -179,6 +201,7 @@ import { readSeedFile } from './seed-file-reader.ts'
           prescriptions,
           renewalPolicy,
           secondPrescriber,
+          formularies,
         ),
       inject: [
         PRESCRIPTION_ASSEMBLER,
@@ -186,6 +209,7 @@ import { readSeedFile } from './seed-file-reader.ts'
         PRESCRIPTION_REPOSITORY,
         RENEWAL_POLICY,
         SECOND_PRESCRIBER_POLICY,
+        HEALTH_PLAN_FORMULARY_REPOSITORY,
       ],
     },
   ],

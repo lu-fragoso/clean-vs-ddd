@@ -113,7 +113,7 @@ if (repositoryKind() !== 'postgres') {
         throw new Error('the seed no longer has the rows this spec is written against')
       }
       return new Prescription(id, patient, prescriber, PrescriptionDate.fromIso('2026-03-01'), [
-        new PrescriptionItem(metformin, new Dosage(850, 'mg', 2, 30)),
+        new PrescriptionItem(metformin, new Dosage(850, 'mg', 2, 30), null),
       ])
     }
 
@@ -166,7 +166,7 @@ if (repositoryKind() !== 'postgres') {
         patient,
         prescriber,
         PrescriptionDate.fromIso('2026-03-01'),
-        [new PrescriptionItem(clonazepam, new Dosage(2, 'mg', 1, 45))],
+        [new PrescriptionItem(clonazepam, new Dosage(2, 'mg', 1, 45), null)],
         new SecondPrescriberAuthorization('prac-souza', PrescriptionDate.fromIso('2026-03-01')),
       )
     }

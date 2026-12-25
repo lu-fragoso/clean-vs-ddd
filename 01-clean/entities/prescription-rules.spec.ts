@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { Crm } from './crm.ts'
 import { Dosage } from './dosage.ts'
 import { DrugInteractionIndex } from './drug-interaction.ts'
+import { HealthPlanFormulary } from './health-plan.ts'
 import { Medication } from './medication.ts'
 import { Patient } from './patient.ts'
 import { Practitioner } from './practitioner.ts'
@@ -58,6 +59,12 @@ const UNLICENSED = new Practitioner(
 const rules = new PrescriptionRules(
   new DrugInteractionIndex([], 'severe'),
   new SecondPrescriberPolicy(30),
+  // Um formulário que cobre os medicamentos deste arquivo, pela mesma razão
+  // que a política de R7 está aqui: R8, R9 e R10 têm spec próprio —
+  // `formulary-coverage.spec.ts` —, e um formulário vazio faria toda
+  // prescrição daqui ser recusada por falta de justificativa. Os testes de
+  // R1, R3, R4 e R5 passariam a falhar por uma regra que não é a deles.
+  new HealthPlanFormulary('plan-pleno', ['amoxicillin', 'metformin', 'morphine', 'clonazepam']),
 )
 
 function prescriptionOf(
@@ -76,18 +83,18 @@ function prescriptionOf(
 
 describe('allergy conflict', () => {
   it('rejects a medication whose active ingredient is in the patient allergies', () => {
-    const allergic = new Patient('pat-ana', 'Ana Ribeiro', ['amoxicillin'])
+    const allergic = new Patient('pat-ana', 'Ana Ribeiro', ['amoxicillin'], 'plan-pleno')
     const prescription = prescriptionOf(allergic, LICENSED, [
-      new PrescriptionItem(AMOXICILLIN, new Dosage(500, 'mg', 3, 7)),
+      new PrescriptionItem(AMOXICILLIN, new Dosage(500, 'mg', 3, 7), null),
     ])
 
     expect(rules.firstViolation(prescription)?.code).toBe('ALLERGY_CONFLICT')
   })
 
   it('accepts the same medication for a patient without that allergy', () => {
-    const tolerant = new Patient('pat-bruno', 'Bruno Teixeira', [])
+    const tolerant = new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno')
     const prescription = prescriptionOf(tolerant, LICENSED, [
-      new PrescriptionItem(AMOXICILLIN, new Dosage(500, 'mg', 3, 7)),
+      new PrescriptionItem(AMOXICILLIN, new Dosage(500, 'mg', 3, 7), null),
     ])
 
     expect(rules.firstViolation(prescription)).toBeNull()
@@ -96,24 +103,24 @@ describe('allergy conflict', () => {
 
 describe('controlled licence', () => {
   it('rejects a controlled medication when the prescriber holds no licence', () => {
-    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', []), UNLICENSED, [
-      new PrescriptionItem(MORPHINE, new Dosage(10, 'mg', 2, 20)),
+    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'), UNLICENSED, [
+      new PrescriptionItem(MORPHINE, new Dosage(10, 'mg', 2, 20), null),
     ])
 
     expect(rules.firstViolation(prescription)?.code).toBe('CONTROLLED_LICENSE_REQUIRED')
   })
 
   it('accepts a controlled medication when the prescriber holds the licence', () => {
-    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', []), LICENSED, [
-      new PrescriptionItem(MORPHINE, new Dosage(10, 'mg', 2, 20)),
+    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'), LICENSED, [
+      new PrescriptionItem(MORPHINE, new Dosage(10, 'mg', 2, 20), null),
     ])
 
     expect(rules.firstViolation(prescription)).toBeNull()
   })
 
   it('does not ask for a licence when no item is controlled', () => {
-    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', []), UNLICENSED, [
-      new PrescriptionItem(METFORMIN, new Dosage(850, 'mg', 2, 30)),
+    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'), UNLICENSED, [
+      new PrescriptionItem(METFORMIN, new Dosage(850, 'mg', 2, 30), null),
     ])
 
     expect(rules.firstViolation(prescription)).toBeNull()
@@ -122,8 +129,8 @@ describe('controlled licence', () => {
 
 describe('maximum duration', () => {
   it('rejects a duration above the medication maximum', () => {
-    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', []), LICENSED, [
-      new PrescriptionItem(AMOXICILLIN, new Dosage(500, 'mg', 3, 11)),
+    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'), LICENSED, [
+      new PrescriptionItem(AMOXICILLIN, new Dosage(500, 'mg', 3, 11), null),
     ])
 
     expect(rules.firstViolation(prescription)?.code).toBe('MAX_DURATION_EXCEEDED')
@@ -131,8 +138,8 @@ describe('maximum duration', () => {
 
   it('accepts a duration exactly at the maximum', () => {
     // A fronteira, por extenso: a comparação é `>`, nunca `>=`.
-    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', []), LICENSED, [
-      new PrescriptionItem(AMOXICILLIN, new Dosage(500, 'mg', 3, 10)),
+    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'), LICENSED, [
+      new PrescriptionItem(AMOXICILLIN, new Dosage(500, 'mg', 3, 10), null),
     ])
 
     expect(rules.firstViolation(prescription)).toBeNull()
@@ -141,16 +148,16 @@ describe('maximum duration', () => {
 
 describe('maximum daily dose', () => {
   it('rejects an amount times frequency above the medication maximum', () => {
-    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', []), LICENSED, [
-      new PrescriptionItem(METFORMIN, new Dosage(850, 'mg', 4, 30)),
+    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'), LICENSED, [
+      new PrescriptionItem(METFORMIN, new Dosage(850, 'mg', 4, 30), null),
     ])
 
     expect(rules.firstViolation(prescription)?.code).toBe('DAILY_DOSE_EXCEEDED')
   })
 
   it('accepts a daily dose exactly at the maximum', () => {
-    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', []), LICENSED, [
-      new PrescriptionItem(METFORMIN, new Dosage(850, 'mg', 3, 30)),
+    const prescription = prescriptionOf(new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'), LICENSED, [
+      new PrescriptionItem(METFORMIN, new Dosage(850, 'mg', 3, 30), null),
     ])
 
     expect(rules.firstViolation(prescription)).toBeNull()
@@ -163,9 +170,9 @@ describe('evaluation order', () => {
     // UMA regra, então nenhum número publicado depende desta ordem. Ela está
     // assertada mesmo assim para que o comportamento seja o mesmo em toda
     // execução, e para que mudá-la seja um ato visível num diff de teste.
-    const allergic = new Patient('pat-ana', 'Ana Ribeiro', ['amoxicillin'])
+    const allergic = new Patient('pat-ana', 'Ana Ribeiro', ['amoxicillin'], 'plan-pleno')
     const prescription = prescriptionOf(allergic, LICENSED, [
-      new PrescriptionItem(AMOXICILLIN, new Dosage(2000, 'mg', 3, 7)),
+      new PrescriptionItem(AMOXICILLIN, new Dosage(2000, 'mg', 3, 7), null),
     ])
 
     expect(rules.firstViolation(prescription)?.code).toBe('ALLERGY_CONFLICT')
