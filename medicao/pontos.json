@@ -1,0 +1,32 @@
+{
+  "notes": [
+    "Os PONTOS DE MEDIÇÃO: onde o medidor vai buscar cada coisa que ele conta.",
+    "Ele existe para que a escolha de qual arquivo é medido seja um dado",
+    "versionado e revisável, e não uma string enterrada dentro de um script.",
+    "",
+    "`isolation.<arch>.specFile` é o spec sobre o qual",
+    "`isolation.<arch>.arrangeStatements`, `importClosureModules`,",
+    "`frameworkModulesInClosure` e `collaboratorDoublesRequired` são contados.",
+    "",
+    "OS DOIS LADOS TÊM DE EXERCITAR A MESMA REGRA, e essa regra é R2. Ela é a",
+    "única das seis que é sobre o CONJUNTO de itens e não sobre um item",
+    "isolado — a invariante que justifica a fronteira do agregado, e onde as",
+    "duas abordagens mais divergem sobre onde a regra mora. Medir isolamento",
+    "com cada lado exercitando uma regra diferente compararia duas coisas",
+    "distintas e chamaria o resultado de comparação; `expectedCode` é o que um",
+    "guarda do medidor confere para impedir isso.",
+    "",
+    "ESTADO: só o lado Clean está preenchido. `isolation.ddd` entra na Task 3,",
+    "junto com o guarda que compara os dois `expectedCode`. As tags de ponta de",
+    "cada medição (`measure/change-1/clean` e companhia) entram aqui a partir",
+    "da Task 4, quando passam a existir."
+  ],
+
+  "isolation": {
+    "clean": {
+      "specFile": "01-clean/entities/severe-drug-interaction.spec.ts",
+      "rule": "R2",
+      "expectedCode": "DRUG_INTERACTION"
+    }
+  }
+}

@@ -10,6 +10,8 @@
 // `medicao/fixtures/build-fixture-repository.ts`: o diff é conhecido de
 // antemão porque os dois lados do diff estão lá.
 import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   BASELINE_SPEC_FILES,
@@ -461,5 +463,45 @@ describe('replay report normalisation', () => {
       failuresOutsideTouchedLayers: 1,
       failuresOutsideTouchedLayersFiles: ['conformance/conformance.spec.ts'],
     })
+  })
+})
+
+describe('measurement points', () => {
+  // `medicao/pontos.json` diz ao medidor QUAL arquivo ele mede. Sem guarda, um
+  // arquivo renomeado deixaria o ponteiro apontando para o nada e a metrica de
+  // isolamento sairia zerada com cara de resultado - a mesma classe de falha
+  // que "o replay nao encontrou spec nenhum e reportou zero falhas".
+  const points = JSON.parse(
+    readFileSync(join(REPOSITORY_ROOT, 'medicao', 'pontos.json'), 'utf8'),
+  ) as {
+    isolation: Record<string, { specFile: string; rule: string; expectedCode: string }>
+  }
+
+  it('points the clean isolation spec at a file that exists', () => {
+    const clean = points.isolation['clean']
+    expect(clean, 'medicao/pontos.json has no isolation.clean').toBeDefined()
+    expect(existsSync(join(REPOSITORY_ROOT, clean?.specFile ?? ''))).toBe(true)
+  })
+
+  it('keeps the clean isolation spec inside the entities layer', () => {
+    // O classificador de camadas e o ponteiro de medicao tem de concordar: um
+    // spec de isolamento que escorregasse para `usecases/` mediria outra coisa
+    // e continuaria verde.
+    expect(classify(points.isolation['clean']?.specFile ?? '')).toEqual({
+      architecture: 'clean',
+      layer: 'entities',
+    })
+  })
+
+  it('exercises R2, the rule both architectures must share', () => {
+    const clean = points.isolation['clean']
+    expect(clean?.rule).toBe('R2')
+    expect(clean?.expectedCode).toBe('DRUG_INTERACTION')
+    // O ponteiro diz que o arquivo exercita R2; esta assercao confere que o
+    // arquivo de fato menciona o codigo. E um guarda fraco de proposito - o
+    // guarda forte e o da Task 3, que compara os `expectedCode` dos dois lados
+    // e roda os dois specs.
+    const source = readFileSync(join(REPOSITORY_ROOT, clean?.specFile ?? ''), 'utf8')
+    expect(source).toContain('DRUG_INTERACTION')
   })
 })
