@@ -1,0 +1,67 @@
+name: CI
+
+# Push e pull_request: o badge do README precisa refletir o estado do branch
+# padrão, e um PR precisa falhar antes do merge, não depois.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # `fetch-depth: 0` e `fetch-tags: true` NÃO são zelo: são o que impede o
+      # modo de falha mais perigoso deste repositório.
+      #
+      # O medidor calcula tudo por `git diff` entre TAGS — `baseline`,
+      # `measure/change-1/clean`, e as demais. Num clone raso, as tags não
+      # existem e a história não chega até o ponto de partida. O resultado não
+      # é um erro: é um NÚMERO ERRADO, produzido em silêncio, publicado no
+      # `results.json` e citado no ADR. Um guarda que falha é um incômodo; um
+      # guarda que mente é pior do que não ter guarda.
+      #
+      # `medicao/preconditions.ts` recusa rodar quando `baseline` não resolve,
+      # e é essa dupla — a checagem no runner e a checagem no medidor — que
+      # fecha o buraco.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # Yarn 4 vem pelo corepack, com a versão fixada em package.json
+      # (`packageManager`) — nunca via `npm install -g yarn`.
+      - run: corepack enable
+
+      # --immutable falha se package.json e yarn.lock discordarem, que é
+      # exatamente o erro que só apareceria no build do Docker.
+      - run: yarn install --immutable
+
+      # build é `tsc --noEmit`: as duas arquiteturas rodam TypeScript direto,
+      # sem emitir, então este é o único passo que faz a checagem de tipos.
+      - run: yarn build
+
+      # A REGRA DA DEPENDÊNCIA VEM ANTES DOS TESTES, e a ordem é deliberada.
+      #
+      # Com um só `package.json` e `nodeLinker: node-modules`, nada no nível do
+      # gerenciador de pacotes impede `01-clean/entities/prescription.ts` de
+      # escrever `import { Pool } from 'pg'`. A Regra da Dependência passa a ser
+      # garantida EXCLUSIVAMENTE por este passo — um linter, que alguém pode
+      # desligar com um comentário. O custo dessa escolha está declarado no
+      # README; esta posição no pipeline é parte da mitigação: uma violação de
+      # arquitetura derruba o build antes de qualquer suíte verde dar a
+      # impressão de que está tudo bem.
+      - run: yarn lint:deps
+
+      - run: yarn test
+
+      # O par `yarn medir` + `git diff --exit-code` sobre `medicao/results.json`
+      # e `medicao/grafo/` entra na Task 4, quando passa a existir o que medir.
+      # Até lá, `yarn medir` sai com erro de propósito, explicando o que falta —
+      # não pode entrar aqui sem derrubar o CI por um motivo que não é defeito.
