@@ -18,8 +18,14 @@
 //   change.open    — o custo da mudança #1 nos dois lados, com o viés
 //                    declarado em `contaminated: true`.
 //
-// `infraSwap` entra na Task 5; `change.sealed`, `draw` e
-// `seamsUsedOnlyByTheDrawnChange` na Task 6.
+//   infraSwap      — o custo de trocar a persistência de memória para
+//                    Postgres nos dois lados, medido contra a `baseline` e
+//                    NÃO contra a ponta da mudança #1. As três medições saem
+//                    do mesmo ponto para não se contaminarem; é no merge que
+//                    elas se encontram, e é por isso que este arquivo tem os
+//                    dois blocos e o `measure/infra-swap` tinha um só.
+//
+// `change.sealed`, `draw` e `seamsUsedOnlyByTheDrawnChange` entram na Task 6.
 //
 // O QUE `isolation` E `baselineSeams` MEDEM, dito porque é uma limitação real:
 // eles são contados sobre a ÁRVORE DE TRABALHO, não sobre uma tag. Depois da
@@ -63,6 +69,7 @@ import {
 } from './metrics/replay.ts'
 import { measurePublicSurface } from './metrics/surface.ts'
 import { applyThreshold, type ThresholdInput } from './metrics/threshold.ts'
+import { measureInfraSwapSide, type InfraSwapPoint } from './metrics/infra-swap.ts'
 
 const repositoryRoot = process.cwd()
 const ARCHITECTURES: readonly Architecture[] = ['clean', 'ddd']
@@ -101,16 +108,17 @@ interface ChangePoint {
 
 interface MeasurementPointsFile {
   readonly change: { readonly open: ChangePoint }
+  readonly infraSwap: InfraSwapPoint
 }
 
 const points = loadMeasurementPoints(repositoryRoot)
 assertBothSidesExerciseTheSameRule(points)
 
-const changePoint = (
-  JSON.parse(
-    readFileSync(join(repositoryRoot, 'medicao', 'pontos.json'), 'utf8'),
-  ) as MeasurementPointsFile
-).change.open
+const measurementPoints = JSON.parse(
+  readFileSync(join(repositoryRoot, 'medicao', 'pontos.json'), 'utf8'),
+) as MeasurementPointsFile
+const changePoint = measurementPoints.change.open
+const infraSwapPoint = measurementPoints.infraSwap
 
 requireAll(
   [
@@ -123,6 +131,13 @@ requireAll(
       ),
     ),
     measurementTagExists(repositoryRoot, changePoint.replayAgainst),
+    baselineTagExists(repositoryRoot, infraSwapPoint.from),
+    ...ARCHITECTURES.map((architecture) =>
+      measurementTagExists(
+        repositoryRoot,
+        infraSwapPoint.architectures[architecture]?.to ?? '<missing in pontos.json>',
+      ),
+    ),
   ],
   'yarn medir',
 )
@@ -363,6 +378,65 @@ changeOpen['shared'] = {
   lines: shared.lines,
 }
 
+// ---------------------------------------------------------------------------
+// infraSwap — a troca de infraestrutura.
+//
+// A RESSALVA ESTÁ DENTRO DO BLOCO, e ela foi escrita antes de o número
+// existir: zero em `outsideInfraFilesChanged` é confirmação de que a
+// arquitetura tem porta de repositório, não descoberta. Ver
+// `medicao/metrics/infra-swap.ts` e `medicao/pontos.json`.
+//
+// ELE É MEDIDO CONTRA A `baseline`, e não contra a ponta da mudança #1. A
+// branch `measure/infra-swap` saiu da tag `baseline` de propósito, para que o
+// custo da troca de persistência não viesse somado ao da mudança #1 — os dois
+// efeitos seriam inseparáveis num diff só.
+// ---------------------------------------------------------------------------
+
+const infraSwap: Record<string, unknown> = {
+  whatThisIs: infraSwapPoint.whatThisIs,
+  driver: 'pg',
+  orm: null,
+  ormNote: [
+    'SEM ORM, DE PROPÓSITO, e a escolha muda o resultado desta medição em',
+    'relação a quem escolhesse TypeORM. Um ORM com decorator na entidade poria',
+    'anotação de persistência dentro do domínio, que é a violação de',
+    'ignorância de persistência que o DDD nomeia e que `ddd-no-orm-in-domain`',
+    'já proibia antes de existir uma linha de `02-ddd/domain/`. O driver cru',
+    'evita isso nos dois lados igualmente. O leitor tem direito de saber que',
+    'esta foi uma escolha e não um dado.',
+  ],
+  from: {
+    ref: infraSwapPoint.from,
+    commit: resolveRef(repositoryRoot, infraSwapPoint.from),
+  },
+  implementationOrder: infraSwapPoint.implementationOrder,
+  portsSwapped: ['PrescriptionRepository'],
+  portsSwappedNote: [
+    'A ÚNICA PORTA QUE ESCREVE é a de prescrição, e é a única trocada. As de',
+    'paciente, medicamento, prescritor e interação continuam lendo',
+    '`fixtures/seed.json` em memória nos DOIS lados: elas são dado de',
+    'referência — o controle metodológico compartilhado —, e trocá-las por',
+    'tabelas faria as duas implementações divergirem do seed sem acrescentar',
+    'nada à comparação.',
+    '',
+    'O lado Clean trocou também o `IdentifierGenerator`, que é porta separada',
+    'ali e parte do repositório no lado DDD (`nextIdentity`). Isso é diferença',
+    'de MODELAGEM e aparece como um arquivo a mais de um lado; não é trabalho',
+    'a mais.',
+  ],
+}
+
+for (const architecture of ARCHITECTURES) {
+  const infraPoint = infraSwapPoint.architectures[architecture]
+  if (infraPoint === undefined) throw new Error(`no infra swap point for ${architecture}`)
+  infraSwap[architecture] = measureInfraSwapSide(
+    repositoryRoot,
+    infraSwapPoint.from,
+    architecture,
+    infraPoint,
+  )
+}
+
 const conformanceCases = (
   JSON.parse(readFileSync(join(repositoryRoot, 'fixtures', 'conformance.json'), 'utf8')) as {
     cases: readonly unknown[]
@@ -375,10 +449,22 @@ const results = {
     'no CI por `git diff --exit-code`. Nenhum número do README, do',
     '`medicao/README.md` ou do ADR pode existir sem campo correspondente aqui.',
     '',
-    'ESTADO: Task 4. `isolation`, `dependencyRule` e `baselineSeams` descrevem',
+    'ESTADO: Task 5. `isolation`, `dependencyRule` e `baselineSeams` descrevem',
     'a árvore atual; `change.open` descreve o custo da mudança #1 nos dois',
-    'lados. `infraSwap` entra na Task 5, e `change.sealed`, `draw` e',
-    '`seamsUsedOnlyByTheDrawnChange` na Task 6.',
+    'lados; `infraSwap` descreve o custo de trocar memória por Postgres nos',
+    'dois lados. `change.sealed`, `draw` e `seamsUsedOnlyByTheDrawnChange`',
+    'entram na Task 6.',
+    '',
+    'AS DUAS MEDIÇÕES DE DIFF SAEM DO MESMO PONTO — a tag `baseline` — e por',
+    'isso NÃO se somam nem se contaminam. `change.open` mede',
+    '`baseline → measure/change-1/*` e `infraSwap` mede',
+    '`baseline → measure/infra-swap/*`. As duas branches saíram da `baseline`',
+    'e se encontram aqui, na `main`.',
+    '',
+    'A RESSALVA DO `infraSwap`, escrita antes de o número existir:',
+    '`outsideInfraFilesChanged = 0` é confirmação de que a arquitetura tem',
+    'porta de repositório, não descoberta. O bloco traz a ressalva inteira, e',
+    'traz também os casos em que ela NÃO deu zero, com o nome dos arquivos.',
     '',
     '`change.open` ESTÁ CONTAMINADO POR DESENHO e o próprio bloco diz por quê.',
     'Ele existe para calibrar o instrumento, não para carregar a conclusão.',
@@ -410,6 +496,7 @@ const results = {
   dependencyRule,
   baselineSeams,
   change: { open: changeOpen },
+  infraSwap,
 }
 
 // Chaves na ordem de inserção, duas casas de indentação e uma quebra final: o

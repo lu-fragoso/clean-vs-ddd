@@ -1,6 +1,15 @@
 {
   "modules": [
     {
+      "source": "02-ddd/application/find-prescription-authorization-service.ts",
+      "dependencies": [
+        "02-ddd/application/prescription-commands.ts",
+        "02-ddd/application/unknown-reference.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/repositories/prescription-repository.ts"
+      ]
+    },
+    {
       "source": "02-ddd/application/issue-prescription-service.ts",
       "dependencies": [
         "02-ddd/application/prescribing-context-assembler.ts",
@@ -20,6 +29,8 @@
         "02-ddd/domain/model/prescribing-context.ts",
         "02-ddd/domain/model/prescription-date.ts",
         "02-ddd/domain/model/prescription.ts",
+        "02-ddd/domain/model/second-prescriber-authorization.ts",
+        "02-ddd/domain/model/second-prescriber-policy.ts",
         "02-ddd/domain/repositories/drug-interaction-repository.ts",
         "02-ddd/domain/repositories/medication-repository.ts",
         "02-ddd/domain/repositories/patient-repository.ts",
@@ -117,6 +128,7 @@
         "02-ddd/domain/model/medication.ts",
         "02-ddd/domain/model/patient.ts",
         "02-ddd/domain/model/practitioner.ts",
+        "02-ddd/domain/model/second-prescriber-policy.ts",
         "02-ddd/domain/services/severe-interaction-policy.ts"
       ]
     },
@@ -145,7 +157,8 @@
         "02-ddd/domain/model/prescribing-context.ts",
         "02-ddd/domain/model/prescription-date.ts",
         "02-ddd/domain/model/prescription-item.ts",
-        "02-ddd/domain/model/renewal-policy.ts"
+        "02-ddd/domain/model/renewal-policy.ts",
+        "02-ddd/domain/model/second-prescriber-authorization.ts"
       ]
     },
     {
@@ -153,6 +166,21 @@
       "dependencies": [
         "02-ddd/domain/errors/invariant-violation.ts",
         "02-ddd/domain/model/prescription-date.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/second-prescriber-authorization.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/prescription-date.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/domain/model/second-prescriber-policy.ts",
+      "dependencies": [
+        "02-ddd/domain/errors/invariant-violation.ts",
+        "02-ddd/domain/model/prescription-item.ts"
       ]
     },
     {
@@ -197,11 +225,54 @@
       ]
     },
     {
+      "source": "02-ddd/infrastructure/configuration.ts",
+      "dependencies": []
+    },
+    {
       "source": "02-ddd/infrastructure/in-memory-prescription-repository.ts",
       "dependencies": [
         "02-ddd/domain/model/identifiers.ts",
         "02-ddd/domain/model/prescription.ts",
         "02-ddd/domain/repositories/prescription-repository.ts"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/postgres/apply-schema.ts",
+      "dependencies": [
+        "fs",
+        "node_modules/pg",
+        "path"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/postgres/pool.ts",
+      "dependencies": [
+        "02-ddd/infrastructure/configuration.ts",
+        "node_modules/pg"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/postgres/postgres-prescription-repository.ts",
+      "dependencies": [
+        "02-ddd/domain/model/dosage.ts",
+        "02-ddd/domain/model/identifiers.ts",
+        "02-ddd/domain/model/prescribed-medication.ts",
+        "02-ddd/domain/model/prescription-date.ts",
+        "02-ddd/domain/model/prescription-item.ts",
+        "02-ddd/domain/model/prescription.ts",
+        "02-ddd/domain/model/second-prescriber-authorization.ts",
+        "02-ddd/domain/repositories/prescription-repository.ts",
+        "node_modules/pg"
+      ]
+    },
+    {
+      "source": "02-ddd/infrastructure/prescription-repository-factory.ts",
+      "dependencies": [
+        "02-ddd/domain/repositories/prescription-repository.ts",
+        "02-ddd/infrastructure/configuration.ts",
+        "02-ddd/infrastructure/in-memory-prescription-repository.ts",
+        "02-ddd/infrastructure/postgres/pool.ts",
+        "02-ddd/infrastructure/postgres/postgres-prescription-repository.ts"
       ]
     },
     {
@@ -214,6 +285,7 @@
         "02-ddd/domain/model/patient.ts",
         "02-ddd/domain/model/practitioner.ts",
         "02-ddd/domain/model/renewal-policy.ts",
+        "02-ddd/domain/model/second-prescriber-policy.ts",
         "fs",
         "path"
       ]
@@ -236,6 +308,9 @@
     {
       "source": "02-ddd/main.ts",
       "dependencies": [
+        "02-ddd/infrastructure/configuration.ts",
+        "02-ddd/infrastructure/postgres/apply-schema.ts",
+        "02-ddd/infrastructure/postgres/pool.ts",
         "02-ddd/service/prescription-module.ts",
         "node_modules/@nestjs/core",
         "node_modules/reflect-metadata"
@@ -244,6 +319,7 @@
     {
       "source": "02-ddd/service/prescription-controller.ts",
       "dependencies": [
+        "02-ddd/application/find-prescription-authorization-service.ts",
         "02-ddd/application/issue-prescription-service.ts",
         "02-ddd/application/prescription-commands.ts",
         "02-ddd/application/renew-prescription-service.ts",
@@ -255,16 +331,18 @@
     {
       "source": "02-ddd/service/prescription-module.ts",
       "dependencies": [
+        "02-ddd/application/find-prescription-authorization-service.ts",
         "02-ddd/application/issue-prescription-service.ts",
         "02-ddd/application/prescribing-context-assembler.ts",
         "02-ddd/application/renew-prescription-service.ts",
         "02-ddd/domain/model/renewal-policy.ts",
+        "02-ddd/domain/model/second-prescriber-policy.ts",
         "02-ddd/domain/repositories/drug-interaction-repository.ts",
         "02-ddd/domain/repositories/medication-repository.ts",
         "02-ddd/domain/repositories/patient-repository.ts",
         "02-ddd/domain/repositories/practitioner-repository.ts",
         "02-ddd/domain/repositories/prescription-repository.ts",
-        "02-ddd/infrastructure/in-memory-prescription-repository.ts",
+        "02-ddd/infrastructure/prescription-repository-factory.ts",
         "02-ddd/infrastructure/seed-source.ts",
         "02-ddd/infrastructure/seeded-repositories.ts",
         "02-ddd/service/prescription-controller.ts",
@@ -296,6 +374,10 @@
     },
     {
       "source": "node_modules/@nestjs/core",
+      "dependencies": []
+    },
+    {
+      "source": "node_modules/pg",
       "dependencies": []
     },
     {

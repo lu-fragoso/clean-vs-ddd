@@ -46,8 +46,11 @@ const anchors = proseFiles.flatMap((file) => extractAnchors(file.file, file.mark
  *
  * Quando a prosa ganhar números novos de propósito, alguém sobe este literal
  * no mesmo commit. O que ele não pode é virar `> 0`.
+ *
+ * Subiu de 71 para 108 na Task 5, quando a seção da troca de infraestrutura
+ * entrou no `medicao/README.md` com os números dela ancorados.
  */
-const MINIMUM_ANCHORS = 71
+const MINIMUM_ANCHORS = 108
 
 /**
  * Quantos dos três arquivos de prosa existem hoje. `docs/adr-001-clean-ou-ddd.md`

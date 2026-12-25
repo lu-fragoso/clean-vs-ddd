@@ -22,7 +22,7 @@ import { FindPrescriptionAuthorizationService } from '../application/find-prescr
 import { IssuePrescriptionService } from '../application/issue-prescription-service.ts'
 import { PrescribingContextAssembler } from '../application/prescribing-context-assembler.ts'
 import { RenewPrescriptionService } from '../application/renew-prescription-service.ts'
-import { InMemoryPrescriptionRepository } from '../infrastructure/in-memory-prescription-repository.ts'
+import { createPrescriptionRepository } from '../infrastructure/prescription-repository-factory.ts'
 import {
   SeededDrugInteractionRepository,
   SeededMedicationRepository,
@@ -92,11 +92,20 @@ import type { SecondPrescriberPolicy } from '../domain/model/second-prescriber-p
       inject: [SEED_SOURCE],
     },
     {
-      // A única porta cuja implementação a Task 5 troca por Postgres. As
+      // A única porta cuja implementação a Task 5 trocou por Postgres. As
       // outras quatro leem o seed, que é dado compartilhado e continua em
       // memória nos dois lados.
+      //
+      // ESTA LINHA É O CUSTO DA TROCA FORA DA INFRAESTRUTURA, deste lado. A
+      // decisão de qual implementação usar mora em
+      // `infrastructure/prescription-repository-factory.ts`, para que a borda
+      // não passe a conhecer `pg`; mas alguém tem de CHAMAR a fábrica, e quem
+      // compõe é este arquivo, que é de `service/`. É uma consequência da
+      // taxonomia de camadas de Evans — infraestrutura é camada de APOIO e a
+      // composição é da borda —, não um descuido, e está contada em
+      // `infraSwap.ddd.outsideInfraFiles`.
       provide: PRESCRIPTION_REPOSITORY,
-      useFactory: (): PrescriptionRepository => new InMemoryPrescriptionRepository(),
+      useFactory: (): PrescriptionRepository => createPrescriptionRepository(),
     },
     {
       provide: PRESCRIBING_CONTEXT_ASSEMBLER,

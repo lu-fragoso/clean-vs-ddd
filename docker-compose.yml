@@ -1,0 +1,73 @@
+# `docker compose up --build` sobe as duas arquiteturas e o banco que as duas
+# usam. É o critério 1 da §2.3 do spec, e é a única configuração deste
+# repositório em que `REPOSITORY=postgres` está ligado: a persistência padrão é
+# memória, e o Postgres existe aqui por UM motivo — ser a coisa que se troca.
+#
+# PORTAS. `01-clean` na 3100, `02-ddd` na 3200, Postgres publicado na 5433 do
+# host e 5432 dentro da rede do compose. Nenhuma delas colide com as 3000–3030
+# do `api-styles-lab`, porque os dois repositórios sobem ao mesmo tempo de
+# propósito; a 5433 evita um Postgres já instalado na máquina.
+#
+# UM SÓ SERVIÇO DECLARA `build:`, e a lição é do repositório irmão: com dois
+# serviços apontando `build: .` para a mesma `image:`, esta versão do Compose
+# (builder baseado em `buildx bake`) faz os dois disputarem a mesma tag e o
+# build falha de forma intermitente com `already exists`. Com um dono só, não
+# existe concorrência para disputar. O custo: `docker compose up ddd` sem o
+# `clean` numa máquina que nunca buildou a imagem falha com `pull access
+# denied`, que parece erro de registry e é só a ausência da imagem local.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: prescriptions
+      POSTGRES_PASSWORD: prescriptions
+      POSTGRES_DB: prescriptions
+    ports: ['5433:5432']
+    # O HEALTHCHECK NÃO É ZELO. Sem ele os dois serviços sobem assim que o
+    # contêiner do banco EXISTE, que é antes de o Postgres aceitar conexão — e
+    # como o esquema é aplicado antes do `listen`, o boot morre com ECONNREFUSED
+    # numa corrida que só aparece em máquina fria. `service_healthy` abaixo é o
+    # que transforma "o contêiner existe" em "o banco responde".
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U prescriptions -d prescriptions']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  clean:
+    build: .
+    image: clean-vs-ddd:local
+    command: yarn start:clean
+    environment:
+      REPOSITORY: postgres
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: '5432'
+      POSTGRES_USER: prescriptions
+      POSTGRES_PASSWORD: prescriptions
+      POSTGRES_DATABASE: prescriptions
+    ports: ['3100:3100']
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ddd:
+    image: clean-vs-ddd:local
+    command: yarn start:ddd
+    environment:
+      REPOSITORY: postgres
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: '5432'
+      POSTGRES_USER: prescriptions
+      POSTGRES_PASSWORD: prescriptions
+      POSTGRES_DATABASE: prescriptions
+    ports: ['3200:3200']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Não é dependência de runtime: os dois serviços são independentes e
+      # falam com o banco em esquemas separados (`clean` e `ddd`). É a
+      # consequência de um só dono do `build:` — este serviço usa a imagem que
+      # o outro constrói.
+      clean:
+        condition: service_started

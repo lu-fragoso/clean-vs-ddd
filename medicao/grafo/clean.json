@@ -12,6 +12,7 @@
         "01-clean/adapters/http/prescription-request.ts",
         "01-clean/adapters/injection-tokens.ts",
         "01-clean/usecases/errors.ts",
+        "01-clean/usecases/find-prescription-authorization.ts",
         "01-clean/usecases/issue-prescription.ts",
         "01-clean/usecases/outcome.ts",
         "01-clean/usecases/renew-prescription.ts",
@@ -21,6 +22,7 @@
     {
       "source": "01-clean/adapters/http/prescription-presenter.ts",
       "dependencies": [
+        "01-clean/usecases/find-prescription-authorization.ts",
         "01-clean/usecases/outcome.ts"
       ]
     },
@@ -131,7 +133,8 @@
       "dependencies": [
         "01-clean/entities/drug-interaction.ts",
         "01-clean/entities/prescription.ts",
-        "01-clean/entities/rule-violation.ts"
+        "01-clean/entities/rule-violation.ts",
+        "01-clean/entities/second-prescriber-policy.ts"
       ]
     },
     {
@@ -142,7 +145,8 @@
         "01-clean/entities/medication.ts",
         "01-clean/entities/patient.ts",
         "01-clean/entities/practitioner.ts",
-        "01-clean/entities/prescription-date.ts"
+        "01-clean/entities/prescription-date.ts",
+        "01-clean/entities/second-prescriber-authorization.ts"
       ]
     },
     {
@@ -158,6 +162,20 @@
       "dependencies": []
     },
     {
+      "source": "01-clean/entities/second-prescriber-authorization.ts",
+      "dependencies": [
+        "01-clean/entities/practitioner.ts",
+        "01-clean/entities/prescription-date.ts"
+      ]
+    },
+    {
+      "source": "01-clean/entities/second-prescriber-policy.ts",
+      "dependencies": [
+        "01-clean/entities/prescription.ts",
+        "01-clean/entities/rule-violation.ts"
+      ]
+    },
+    {
       "source": "01-clean/infrastructure/clean.module.ts",
       "dependencies": [
         "01-clean/adapters/http/prescription-controller.ts",
@@ -165,14 +183,15 @@
         "01-clean/adapters/in-memory/in-memory-medication-repository.ts",
         "01-clean/adapters/in-memory/in-memory-patient-repository.ts",
         "01-clean/adapters/in-memory/in-memory-practitioner-repository.ts",
-        "01-clean/adapters/in-memory/in-memory-prescription-repository.ts",
         "01-clean/adapters/injection-tokens.ts",
         "01-clean/adapters/seed-data.ts",
-        "01-clean/adapters/sequential-identifier-generator.ts",
         "01-clean/entities/renewal-policy.ts",
+        "01-clean/entities/second-prescriber-policy.ts",
         "01-clean/infrastructure/configuration.ts",
         "01-clean/infrastructure/injection-tokens.ts",
+        "01-clean/infrastructure/repository-selection.ts",
         "01-clean/infrastructure/seed-file-reader.ts",
+        "01-clean/usecases/find-prescription-authorization.ts",
         "01-clean/usecases/issue-prescription.ts",
         "01-clean/usecases/ports/drug-interaction-repository.ts",
         "01-clean/usecases/ports/identifier-generator.ts",
@@ -196,6 +215,59 @@
       "dependencies": []
     },
     {
+      "source": "01-clean/infrastructure/postgres/apply-schema.ts",
+      "dependencies": [
+        "fs",
+        "node_modules/pg",
+        "path"
+      ]
+    },
+    {
+      "source": "01-clean/infrastructure/postgres/pool.ts",
+      "dependencies": [
+        "01-clean/infrastructure/configuration.ts",
+        "node_modules/pg"
+      ]
+    },
+    {
+      "source": "01-clean/infrastructure/postgres/postgres-identifier-generator.ts",
+      "dependencies": [
+        "01-clean/entities/prescription.ts",
+        "01-clean/usecases/ports/identifier-generator.ts",
+        "node_modules/pg"
+      ]
+    },
+    {
+      "source": "01-clean/infrastructure/postgres/postgres-prescription-repository.ts",
+      "dependencies": [
+        "01-clean/entities/dosage.ts",
+        "01-clean/entities/prescription-date.ts",
+        "01-clean/entities/prescription.ts",
+        "01-clean/entities/second-prescriber-authorization.ts",
+        "01-clean/usecases/ports/medication-repository.ts",
+        "01-clean/usecases/ports/patient-repository.ts",
+        "01-clean/usecases/ports/practitioner-repository.ts",
+        "01-clean/usecases/ports/prescription-repository.ts",
+        "node_modules/pg"
+      ]
+    },
+    {
+      "source": "01-clean/infrastructure/repository-selection.ts",
+      "dependencies": [
+        "01-clean/adapters/in-memory/in-memory-prescription-repository.ts",
+        "01-clean/adapters/sequential-identifier-generator.ts",
+        "01-clean/infrastructure/configuration.ts",
+        "01-clean/infrastructure/postgres/pool.ts",
+        "01-clean/infrastructure/postgres/postgres-identifier-generator.ts",
+        "01-clean/infrastructure/postgres/postgres-prescription-repository.ts",
+        "01-clean/usecases/ports/identifier-generator.ts",
+        "01-clean/usecases/ports/medication-repository.ts",
+        "01-clean/usecases/ports/patient-repository.ts",
+        "01-clean/usecases/ports/practitioner-repository.ts",
+        "01-clean/usecases/ports/prescription-repository.ts"
+      ]
+    },
+    {
       "source": "01-clean/infrastructure/seed-file-reader.ts",
       "dependencies": [
         "01-clean/adapters/seed-data.ts",
@@ -207,6 +279,8 @@
       "dependencies": [
         "01-clean/infrastructure/clean.module.ts",
         "01-clean/infrastructure/configuration.ts",
+        "01-clean/infrastructure/postgres/apply-schema.ts",
+        "01-clean/infrastructure/postgres/pool.ts",
         "node_modules/@nestjs/core",
         "node_modules/reflect-metadata"
       ]
@@ -224,9 +298,18 @@
       "dependencies": []
     },
     {
+      "source": "01-clean/usecases/find-prescription-authorization.ts",
+      "dependencies": [
+        "01-clean/entities/prescription.ts",
+        "01-clean/usecases/errors.ts",
+        "01-clean/usecases/ports/prescription-repository.ts"
+      ]
+    },
+    {
       "source": "01-clean/usecases/issue-prescription.ts",
       "dependencies": [
         "01-clean/entities/prescription-rules.ts",
+        "01-clean/entities/second-prescriber-policy.ts",
         "01-clean/usecases/commands.ts",
         "01-clean/usecases/outcome.ts",
         "01-clean/usecases/ports/drug-interaction-repository.ts",
@@ -283,6 +366,7 @@
         "01-clean/entities/dosage.ts",
         "01-clean/entities/prescription-date.ts",
         "01-clean/entities/prescription.ts",
+        "01-clean/entities/second-prescriber-authorization.ts",
         "01-clean/usecases/commands.ts",
         "01-clean/usecases/errors.ts",
         "01-clean/usecases/ports/identifier-generator.ts",
@@ -297,6 +381,7 @@
         "01-clean/entities/prescription-date.ts",
         "01-clean/entities/prescription-rules.ts",
         "01-clean/entities/renewal-policy.ts",
+        "01-clean/entities/second-prescriber-policy.ts",
         "01-clean/usecases/commands.ts",
         "01-clean/usecases/outcome.ts",
         "01-clean/usecases/ports/drug-interaction-repository.ts",
@@ -314,6 +399,10 @@
     },
     {
       "source": "node_modules/@nestjs/core",
+      "dependencies": []
+    },
+    {
+      "source": "node_modules/pg",
       "dependencies": []
     },
     {

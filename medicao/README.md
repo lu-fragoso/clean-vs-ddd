@@ -28,6 +28,14 @@ e `0` <!-- medicao:change.open.ddd.baselineSuiteReplay.failuresInUntouchedLayers
 **E esse zero não quer dizer nada** — ver "O que a calibração descobriu",
 abaixo, que é a seção mais útil deste arquivo.
 
+Da **troca de infraestrutura**, medida à parte e a partir da mesma tag
+`baseline`: o Clean trocou a persistência sem tocar
+`0` <!-- medicao:infraSwap.clean.outsideInfraFilesChanged --> arquivo fora da
+infraestrutura, e o DDD tocou
+`3` <!-- medicao:infraSwap.ddd.outsideInfraFilesChanged -->. O zero era o
+resultado previsto nos dois lados e **não** é descoberta; o três é, e os três
+arquivos estão nomeados na seção "A troca de infraestrutura".
+
 ## O método
 
 O artefato é `medicao/results.json`, gerado por `yarn medir` e guardado no CI
@@ -138,6 +146,157 @@ implementação. Ele diz, literalmente:
 É esse o resultado. Não é fracasso do experimento: é a resposta mais provável, e
 dizê-la é mais útil ao leitor do que arredondar 19 arquivos contra 17 para "o
 Clean venceu".
+
+## A troca de infraestrutura
+
+Medida na branch `measure/infra-swap`, que saiu da tag `baseline` e **não** da
+ponta da mudança #1. As três medições deste repositório partem do mesmo ponto
+de propósito: medir a troca de persistência contra uma árvore que já carrega a
+mudança #1 tornaria os dois efeitos inseparáveis num diff só.
+
+### A ressalva, escrita antes de o número existir
+
+O plano registra, antes de qualquer execução, o que **não** seria descoberta:
+
+> Espera-se `outsideInfraFilesChanged = 0` nos dois lados, e isso **não é
+> descoberta** — é confirmação de que as duas foram construídas com porta de
+> repositório, porque as duas mandam isso. O número que carrega informação é
+> `infraFilesAdded` e `mappingLines`, onde se espera que o DDD pague mais. Se o
+> número disser o contrário, publica-se o contrário.
+
+Duas das três expectativas não sobreviveram. Elas estão abaixo como saíram.
+
+### O driver é cru, e isso é uma escolha que muda o resultado
+
+A persistência usa o driver `pg` **sem ORM**, nos dois lados. A razão é de
+método e não de gosto: um ORM com decorator na entidade poria anotação de
+persistência **dentro do domínio**, que é exatamente a violação de ignorância
+de persistência que o DDD nomeia — e que a regra `ddd-no-orm-in-domain` já
+proibia antes de existir uma linha de `02-ddd/domain/`. Com decorator, o lado
+DDD teria de escolher entre violar a própria regra e inventar uma camada de
+*entidades de persistência* separada do modelo; o lado Clean não teria esse
+problema, e a comparação passaria a medir a escolha de biblioteca.
+
+O driver cru evita isso nos dois lados **igualmente**. E ele muda o resultado
+em relação a quem escolhesse TypeORM: com um ORM, `mappingLines` cairia dos
+dois lados, e provavelmente cairia mais do lado da entidade anêmica, que é a
+que um ORM mapeia sem esforço. O leitor tem direito de saber que este número
+tem uma escolha dentro dele.
+
+### Os números
+
+| | Clean | DDD |
+|---|---|---|
+| Arquivos tocados, produção | `9` <!-- medicao:infraSwap.clean.filesTouched.production --> | `9` <!-- medicao:infraSwap.ddd.filesTouched.production --> |
+| Arquivos tocados, teste | `2` <!-- medicao:infraSwap.clean.filesTouched.test --> | `3` <!-- medicao:infraSwap.ddd.filesTouched.test --> |
+| Linhas acrescentadas | `741` <!-- medicao:infraSwap.clean.lines.added --> | `873` <!-- medicao:infraSwap.ddd.lines.added --> |
+| Linhas removidas | `7` <!-- medicao:infraSwap.clean.lines.removed --> | `15` <!-- medicao:infraSwap.ddd.lines.removed --> |
+| **Arquivos fora da infraestrutura** | `0` <!-- medicao:infraSwap.clean.outsideInfraFilesChanged --> | `3` <!-- medicao:infraSwap.ddd.outsideInfraFilesChanged --> |
+| Arquivos de infraestrutura criados, produção | `6` <!-- medicao:infraSwap.clean.infraFilesAdded.production --> | `6` <!-- medicao:infraSwap.ddd.infraFilesAdded.production --> |
+| Arquivos de infraestrutura criados, teste | `2` <!-- medicao:infraSwap.clean.infraFilesAdded.test --> | `2` <!-- medicao:infraSwap.ddd.infraFilesAdded.test --> |
+| **Linhas de mapeamento** | `138` <!-- medicao:infraSwap.clean.mappingLines --> | `156` <!-- medicao:infraSwap.ddd.mappingLines --> |
+| Linhas de mapeamento com comentário | `183` <!-- medicao:infraSwap.clean.mappingLinesIncludingComments --> | `214` <!-- medicao:infraSwap.ddd.mappingLinesIncludingComments --> |
+| Linhas de esquema SQL | `18` <!-- medicao:infraSwap.clean.schemaLines --> | `24` <!-- medicao:infraSwap.ddd.schemaLines --> |
+| Camada da raiz de composição | `infrastructure` <!-- medicao:infraSwap.clean.compositionRootLayer --> | `service` <!-- medicao:infraSwap.ddd.compositionRootLayer --> |
+
+### 1. O zero esperado deu zero de um lado e três do outro
+
+O lado Clean confirmou a previsão: `0` <!-- medicao:infraSwap.clean.outsideInfraFilesChanged -->
+arquivos fora de `infrastructure/`. Como a ressalva diz, isso **não é
+descoberta**.
+
+O lado DDD deu `3` <!-- medicao:infraSwap.ddd.outsideInfraFilesChanged -->, e os
+arquivos são
+`02-ddd/domain/model/prescription-invariant.spec.ts, 02-ddd/domain/model/prescription.ts, 02-ddd/service/prescription-module.ts` <!-- medicao:infraSwap.ddd.outsideInfraFilePaths -->.
+Os três têm causas distintas, e nenhuma delas é "o DDD absorve pior a troca":
+
+1. **`prescription.ts`** ganhou `Prescription.reconstitute`. O construtor do
+   agregado é privado e `issue` não serve de caminho de volta, porque
+   **reconstituição não é criação**: `issue` exige um `PrescribingContext` e
+   reavaliaria R1, R2, R4 e R7 contra o catálogo de **hoje**, de modo que uma
+   receita aceita em março passaria a ser recusada ao ser **lida** em abril.
+   Ela também não tem como devolver um agregado com `renewedFrom` preenchido.
+   Esse custo é consequência direta da invariante na fronteira do agregado — a
+   coisa que este lado do repositório tem a dizer que o outro não tem.
+2. **`prescription-invariant.spec.ts`** teve a lista literal de fábricas
+   estáticas ampliada de `['issue']` para `['issue', 'reconstitute']`. O guarda
+   **disparou**, que é exatamente o que ele existia para fazer: o comentário
+   dele, escrito na Task 3, previa o caso com estas palavras — "é o guarda
+   contra o atalho que normalmente aparece na Task 5, quando alguém precisa
+   reconstituir um agregado vindo do banco". A lista foi ampliada por uma
+   entrada, de propósito, e não afrouxada para uma desigualdade.
+3. **`prescription-module.ts`** mudou por **uma linha de fábrica**. A decisão de
+   qual implementação usar mora na camada de apoio, para que a borda não passe a
+   conhecer `pg`; mas alguém tem de chamar a fábrica, e nesta arquitetura a raiz
+   de composição é a borda — `service` <!-- medicao:infraSwap.ddd.compositionRootLayer -->
+   contra `infrastructure` <!-- medicao:infraSwap.clean.compositionRootLayer -->
+   do outro lado. Isso é a taxonomia de camadas de Evans, em que infraestrutura
+   é camada de **apoio**, e é a regra `ddd-service-is-the-edge` que a torna
+   executável. Um leitor que ache que essa diferença de taxonomia deveria ser
+   neutralizada na conta tem os nomes dos arquivos acima para fazer a própria.
+
+### 2. `infraFilesAdded` empatou, e a expectativa dizia que não empataria
+
+`6` <!-- medicao:infraSwap.clean.infraFilesAdded.production --> arquivos de
+produção e `2` <!-- medicao:infraSwap.clean.infraFilesAdded.test --> de teste no
+Clean, contra `6` <!-- medicao:infraSwap.ddd.infraFilesAdded.production --> e
+`2` <!-- medicao:infraSwap.ddd.infraFilesAdded.test --> no DDD. O empate não é
+acaso de arredondamento: os dois lados precisaram das mesmas seis peças — pool,
+aplicador de esquema, esquema SQL, repositório, configuração e seleção —, porque
+essas peças são sobre o **driver** e não sobre o modelo. O Clean acrescentou um
+gerador de identidade separado, e o DDD acrescentou um arquivo de configuração
+que o Clean já tinha; a diferença de modelagem move **onde** o trabalho fica,
+não **quantos arquivos** ele ocupa.
+
+### 3. `mappingLines` saiu como a expectativa dizia
+
+`156` <!-- medicao:infraSwap.ddd.mappingLines --> contra
+`138` <!-- medicao:infraSwap.clean.mappingLines -->, uma diferença de 13%. Ela
+tem nome: o lado DDD grava, em cada item, a **cópia por valor** dos limites do
+medicamento — princípio ativo, se é controlado, dose diária máxima, duração
+máxima, unidade. São cinco colunas a mais no esquema
+(`24` <!-- medicao:infraSwap.ddd.schemaLines --> linhas de SQL contra
+`18` <!-- medicao:infraSwap.clean.schemaLines -->) e o ida-e-volta delas no
+mapeamento. Isso é `PrescribedMedication`, a referência por valor entre
+agregados: é o que mantém R3, R5 e a metade controlada de R6 respondíveis de
+dentro do agregado sem recarregar o catálogo, e o que faz uma receita de ontem
+continuar sendo o que foi prescrito ontem quando a dose máxima mudar amanhã.
+
+**13% não é diferença material por nenhum critério pré-registrado.** O limiar do
+lock fala de `layersTouched` e de `filesTouched.production`, e não de linhas de
+mapeamento; aplicá-lo aqui seria inventar régua depois do número. O que se pode
+dizer é o que está na tabela.
+
+### O que esta medição não cobre, e é importante
+
+- **Só a porta que escreve foi trocada.** `PrescriptionRepository` nos dois
+  lados. Paciente, medicamento, prescritor e interação continuam lendo
+  `fixtures/seed.json` em memória, porque são dado de **referência** — o
+  controle metodológico compartilhado — e trocá-los por tabelas faria as duas
+  implementações divergirem do seed sem acrescentar nada à comparação.
+- **O custo de as duas mudanças se encontrarem não está nestes números, e
+  existe.** `infraSwap` mede `baseline → measure/infra-swap/*`; a mudança #1
+  mede `baseline → measure/change-1/*`. Nenhum dos dois diffs contém o trabalho
+  de **persistir a autorização de segundo prescritor**, que só passou a ser
+  necessário quando as duas branches foram mergeadas na `main`: duas colunas em
+  cada esquema, o par de leitura e escrita nos dois repositórios, e dois casos
+  de integração por lado. Está na história da `main`, fora das duas tags, e é
+  declarado aqui em vez de escondido entre elas.
+- **`mappingLines` não separa mapeamento essencial de verbosidade do autor.**
+  Ele exclui linha em branco e linha de comentário — este repositório comenta
+  muito, e contar comentário faria a métrica falar da prosa —, e publica
+  `mappingLinesIncludingComments` ao lado para que o filtro possa ser medido em
+  vez de acreditado. Quais arquivos contam como mapeamento é dado versionado em
+  `medicao/pontos.json`, e não uma string enterrada num script.
+- **Um spec de integração pulado é um lugar fácil de mentir.** Os dois specs de
+  Postgres são pulados quando `REPOSITORY` não é `postgres`, e o skip é
+  **declarado**: ele registra um caso pulado cujo nome diz o motivo e o comando
+  para rodá-lo, e aparece na contagem do vitest. Quando a variável está setada,
+  cada arquivo conta os casos que executou contra um pino literal e falha se
+  executou menos — um arquivo que não registrasse caso nenhum reportaria zero
+  falhas com cara de sucesso. E a metade que não precisa de banco — a escolha da
+  implementação, incluindo a recusa de um `REPOSITORY` desconhecido — roda em
+  **toda** execução da suíte.
 
 ## O que a calibração descobriu
 

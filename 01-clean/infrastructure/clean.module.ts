@@ -4,14 +4,12 @@ import { InMemoryDrugInteractionRepository } from '../adapters/in-memory/in-memo
 import { InMemoryMedicationRepository } from '../adapters/in-memory/in-memory-medication-repository.ts'
 import { InMemoryPatientRepository } from '../adapters/in-memory/in-memory-patient-repository.ts'
 import { InMemoryPractitionerRepository } from '../adapters/in-memory/in-memory-practitioner-repository.ts'
-import { InMemoryPrescriptionRepository } from '../adapters/in-memory/in-memory-prescription-repository.ts'
 import {
   FIND_PRESCRIPTION_AUTHORIZATION_USE_CASE,
   ISSUE_PRESCRIPTION_USE_CASE,
   RENEW_PRESCRIPTION_USE_CASE,
 } from '../adapters/injection-tokens.ts'
 import type { SeedData } from '../adapters/seed-data.ts'
-import { SequentialIdentifierGenerator } from '../adapters/sequential-identifier-generator.ts'
 import { RenewalPolicy } from '../entities/renewal-policy.ts'
 import { SecondPrescriberPolicy } from '../entities/second-prescriber-policy.ts'
 import { FindPrescriptionAuthorizationUseCase } from '../usecases/find-prescription-authorization.ts'
@@ -37,6 +35,7 @@ import {
   SECOND_PRESCRIBER_POLICY,
   SEED_DATA,
 } from './injection-tokens.ts'
+import { createIdentifierGenerator, createPrescriptionRepository } from './repository-selection.ts'
 import { readSeedFile } from './seed-file-reader.ts'
 
 /**
@@ -54,7 +53,10 @@ import { readSeedFile } from './seed-file-reader.ts'
  *
  * Note o que este arquivo NÃO precisa fazer: nenhuma linha dele interpreta uma
  * regra clínica. Trocar `InMemoryPrescriptionRepository` por um de Postgres é
- * mudar uma fábrica.
+ * mudar uma fábrica — e na Task 5 isso foi EXERCIDO em vez de prometido: as
+ * duas fábricas abaixo passaram a chamar `repository-selection.ts`, e nenhum
+ * arquivo de `entities/`, `usecases/` ou `adapters/` mudou por causa disso.
+ * O número está em `infraSwap.clean.outsideInfraFilesChanged`.
  */
 @Module({
   controllers: [PrescriptionController],
@@ -91,12 +93,23 @@ import { readSeedFile } from './seed-file-reader.ts'
       inject: [SEED_DATA],
     },
     {
+      // A ÚNICA PORTA QUE ESCREVE, e portanto a coisa que a troca de
+      // infraestrutura troca. `REPOSITORY=memory|postgres`, memória por
+      // padrão; a decisão mora em `repository-selection.ts`, deste mesmo anel.
       provide: PRESCRIPTION_REPOSITORY,
-      useFactory: (): PrescriptionRepository => new InMemoryPrescriptionRepository(),
+      useFactory: (
+        patients: PatientRepository,
+        medications: MedicationRepository,
+        practitioners: PractitionerRepository,
+      ): PrescriptionRepository =>
+        createPrescriptionRepository({ patients, medications, practitioners }),
+      // A implementação em Postgres precisa dos três para reidratar: a entidade
+      // `Prescription` do `01-clean` guarda os OBJETOS e não as identidades.
+      inject: [PATIENT_REPOSITORY, MEDICATION_REPOSITORY, PRACTITIONER_REPOSITORY],
     },
     {
       provide: IDENTIFIER_GENERATOR,
-      useFactory: (): IdentifierGenerator => new SequentialIdentifierGenerator(),
+      useFactory: (): IdentifierGenerator => createIdentifierGenerator(),
     },
     {
       provide: RENEWAL_POLICY,

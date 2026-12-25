@@ -17,6 +17,11 @@ subgraph node_modules["node_modules"]
       node_modules__nestjs_core_index_js["index.js"]
     end
   end
+  subgraph node_modules_pg["pg"]
+    subgraph node_modules_pg_lib["lib"]
+      node_modules_pg_lib_index_js["index.js"]
+    end
+  end
   subgraph node_modules_reflect_metadata["reflect-metadata"]
     node_modules_reflect_metadata_Reflect_js["Reflect.js"]
   end
@@ -26,6 +31,8 @@ path["path"]
 02_ddd_infrastructure-->02_ddd_domain
 02_ddd_infrastructure-->fs
 02_ddd_infrastructure-->path
+02_ddd_infrastructure-->node_modules_pg_lib_index_js
+02_ddd_main_ts-->02_ddd_infrastructure
 02_ddd_main_ts-->02_ddd_service
 02_ddd_main_ts-->node_modules__nestjs_core_index_js
 02_ddd_main_ts-->node_modules_reflect_metadata_Reflect_js

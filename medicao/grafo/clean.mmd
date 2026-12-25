@@ -17,6 +17,11 @@ subgraph node_modules["node_modules"]
       node_modules__nestjs_core_index_js["index.js"]
     end
   end
+  subgraph node_modules_pg["pg"]
+    subgraph node_modules_pg_lib["lib"]
+      node_modules_pg_lib_index_js["index.js"]
+    end
+  end
   subgraph node_modules_reflect_metadata["reflect-metadata"]
     node_modules_reflect_metadata_Reflect_js["Reflect.js"]
   end
@@ -30,6 +35,7 @@ path["path"]
 01_clean_infrastructure-->01_clean_usecases
 01_clean_infrastructure-->node_modules__nestjs_common_index_js
 01_clean_infrastructure-->path
+01_clean_infrastructure-->node_modules_pg_lib_index_js
 01_clean_infrastructure-->fs
 01_clean_main_ts-->01_clean_infrastructure
 01_clean_main_ts-->node_modules__nestjs_core_index_js
