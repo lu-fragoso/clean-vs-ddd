@@ -505,3 +505,40 @@ describe('measurement points', () => {
     expect(source).toContain('DRUG_INTERACTION')
   })
 })
+
+describe('the real architecture tree', () => {
+  // O guarda de `dependencyRule.<arch>.filesUnclassified`, aplicado ao
+  // repositorio DE VERDADE e nao a uma fixture.
+  //
+  // Ele fecha a metade que o depcruise nao alcanca. `no-orphan-layers` so ve
+  // um arquivo orfao que TENHA alguma aresta no grafo; um arquivo sem import
+  // nenhum numa pasta nao mapeada nao viola regra alguma, porque nao e nada.
+  // As duas coisas juntas fecham o buraco; nenhuma delas sozinha fecha.
+  // `--others` junto com `--cached`: uma pasta nova pega AQUI antes mesmo de
+  // ser commitada. Um guarda que so olhasse o indice acusaria a falha um
+  // commit depois de ela existir.
+  const tracked = execFileSync('git', ['-C', REPOSITORY_ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '01-clean', '02-ddd'], {
+    encoding: 'utf8',
+  })
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+
+  it('classifies every tracked file under an architecture into exactly one layer', () => {
+    const report = classifyAll(tracked)
+    expect(report.unclassifiedFiles).toEqual([])
+    expect(report.filesUnclassified).toBe(0)
+    expect(() => assertEverythingClassified(report)).not.toThrow()
+  })
+
+  it('touches the four layers of 01-clean and no others', () => {
+    // Pino literal. Uma camada nova aparece aqui antes de aparecer em qualquer
+    // numero publicado, e uma camada que sumisse tambem.
+    expect(classifyAll(tracked).layersTouched).toEqual([
+      'clean/adapters',
+      'clean/entities',
+      'clean/infrastructure',
+      'clean/usecases',
+    ])
+  })
+})
