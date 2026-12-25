@@ -1,0 +1,34 @@
+# LF no repositório e no working tree, em qualquer sistema.
+#
+# Copiado do `api-styles-lab` com o comentário, porque a razão continua valendo
+# aqui — e aqui ela vale mais. O que isto garante: nenhum blob com CRLF entra no
+# repositório, venha de que máquina vier. Importa por dois motivos:
+#
+# 1. `medicao/results.json` é regenerado por `yarn medir` e o CI compara o
+#    resultado com o arquivo versionado (`git diff --exit-code`). Um artefato
+#    que muda de forma conforme o sistema de quem commitou tira o sentido dessa
+#    comparação.
+# 2. O medidor conta linhas adicionadas e removidas por `git diff --numstat`
+#    entre tags. O diff compara blobs, e blobs em LF dos dois lados são a única
+#    forma de a contagem significar a mesma coisa para quem roda em Windows e
+#    para quem roda no runner do CI. Por isso este arquivo precisa existir desde
+#    o começo da história, e não ser acrescentado depois de as tags existirem.
+#
+# O que isto NÃO conserta, dito para o comentário não prometer demais: o guarda
+# do CI roda em `ubuntu-latest`, onde `core.autocrlf` já é `false`. E mesmo com
+# `core.autocrlf=true` num Windows, `git diff --exit-code` devolve 0 quando um
+# arquivo saído com CRLF é reescrito em LF — foi testado no repo irmão. Quem
+# mudaria de ideia com isso é o `git status`, não o guarda.
+* text=auto eol=lf
+
+# Binários: nunca normalizar.
+*.png binary
+*.jpg binary
+*.gif binary
+*.pdf binary
+
+# O lacre e os textos lacrados são conferidos por `sha256`. Deixar explícito que
+# são texto normalizado em LF é o que faz o hash gravado em
+# `docs/mudancas-lacradas.lock` continuar batendo em qualquer máquina.
+*.lock text eol=lf
+docs/mudancas-lacradas/*.md text eol=lf

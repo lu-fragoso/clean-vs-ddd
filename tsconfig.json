@@ -1,0 +1,51 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    // Nest registra provider por fábrica com `inject` explícito neste
+    // repositório, e nunca `providers: [X]` — justamente para que as camadas
+    // internas não dependam de `design:paramtypes`. Os dois flags ficam ligados
+    // mesmo assim porque a BORDA (os módulos em `infrastructure/`) usa
+    // decorators do Nest, e desligá-los quebraria só ali.
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strict": true,
+    "esModuleInterop": true,
+    "allowJs": true,
+    "checkJs": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    // O repositório roda TypeScript sem passo de build: o `node` carrega os
+    // `.ts` pelo require-hook do swc e o vitest os transpila pelo vite. Então o
+    // especificador de import nomeia o arquivo que EXISTE no disco — o mesmo
+    // que o leitor abre —, e não um `.js` que nunca é emitido. Só é legal
+    // porque `build` é `tsc --noEmit`; com emissão ligada o TypeScript recusa.
+    //
+    // É também o que faz o `dependency-cruiser` resolver as arestas sobre os
+    // mesmos caminhos que o runtime usa, e não sobre uma reescrita deles.
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
+    // Sem `paths`: as duas arquiteturas não podem compartilhar código, e um
+    // alias compartilhado seria a porta de entrada mais provável para isso.
+    // É também por isso que não há `tsconfig-paths/register` nos scripts
+    // `start:*`, ao contrário do repo irmão.
+  },
+  "include": [
+    "01-clean/**/*",
+    "02-ddd/**/*",
+    "conformance/**/*",
+    "fixtures/**/*",
+    "medicao/**/*",
+    "tools/**/*",
+    "vitest.config.ts",
+    ".dependency-cruiser.js"
+  ],
+  // As fixtures negativas do depcruise são arquivos que VIOLAM a regra de
+  // dependência de propósito: é essa a função delas. Se o `tsc` as lesse, o
+  // `yarn build` ficaria vermelho por causa de código que existe para ficar
+  // vermelho no `yarn lint:deps`. Elas são cruzadas pelo depcruise com uma
+  // configuração própria, e não entram nem no build nem no `include` acima.
+  "exclude": ["medicao/fixtures/depcruise/**"]
+}

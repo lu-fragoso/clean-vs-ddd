@@ -41,3 +41,6 @@ pnpm-debug.log*
 # sistema operacional
 .DS_Store
 Thumbs.db
+
+# relatórios internos de planejamento - não fazem parte do produto
+.superpowers/
