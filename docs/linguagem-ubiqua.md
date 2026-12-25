@@ -127,6 +127,30 @@ material do Módulo 2 · Unidade 2 dá à camada de entrada, e este repositório
 segue a ementa. Quem conhece o canon de Evans estranha, e é para esse leitor que
 esta tabela existe.
 
+**A tabela alinha posição, não direção — e as direções são diferentes.** Isto
+precisa estar dito, porque os dois grafos em `medicao/grafo/` mostram setas que
+não são espelho uma da outra, e um leitor que supusesse simetria concluiria que
+um dos dois lados está furado:
+
+| `01-clean` | `02-ddd` |
+|---|---|
+| `entities ← usecases ← adapters ← infrastructure ← main.ts` | `domain ← application ← infrastructure ← service ← main.ts` |
+
+No Clean os anéis são **concêntricos** e `infrastructure/` é o anel de fora: é
+ele que conhece todos os outros. Na arquitetura em camadas de Evans, que é a
+que o `02-ddd` segue, a infraestrutura é a camada de **apoio** — as camadas de
+cima a usam e ela não conhece nenhuma delas —, e quem está na ponta é a camada
+de entrada, `service/`. É por isso que a regra executável do DDD se chama
+`ddd-service-is-the-edge` e proíbe `infrastructure/ → service/`, e não o
+contrário, e é também por isso que o módulo do NestJS do `02-ddd` mora em
+`service/`: ele precisa conhecer o controller, os serviços de aplicação e os
+repositórios concretos ao mesmo tempo, e `service/` é a única camada autorizada
+a conhecer os três.
+
+As duas direções satisfazem a mesma exigência — **o domínio não conhece
+ninguém** —, que é a única coisa que as duas abordagens realmente compartilham
+e a única que a comparação pode tratar como equivalente.
+
 **O que a tabela NÃO autoriza.** Contagem de camadas entre as duas arquiteturas
 é comparável **como contagem** e não **como semântica**. A camada `entities` do
 Clean e a camada `domain` do DDD ocupam a mesma linha aqui porque estão à mesma

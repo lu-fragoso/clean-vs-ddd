@@ -4,10 +4,10 @@
 // roda esta configuração e sai com código 1 em qualquer violação — no CI, antes
 // dos testes.
 //
-// ESTADO: as regras transversais estão aqui desde a Task 1; as quatro do Clean
-// entraram na Task 2 e as do DDD entram na Task 3. Em cada caso elas entram
-// ANTES do código das camadas, de propósito: a regra que nasce primeiro
-// governa; a que nasce depois é descrição do que já aconteceu.
+// ESTADO: as regras transversais estão aqui desde a Task 1, as quatro do Clean
+// entraram na Task 2 e as quatro do DDD na Task 3 — onze no total. Em cada
+// caso elas entraram ANTES do código das camadas, de propósito: a regra que
+// nasce primeiro governa; a que nasce depois é descrição do que já aconteceu.
 //
 // O que esta verificação NÃO pega, escrito aqui e no README para que uma
 // configuração verde não seja confundida com arquitetura correta:
