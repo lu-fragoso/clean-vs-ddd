@@ -4,9 +4,13 @@
     "no CI por `git diff --exit-code`. Nenhum número do README, do",
     "`medicao/README.md` ou do ADR pode existir sem campo correspondente aqui.",
     "",
-    "ESTADO: Task 3. Os três blocos que não dependem de diff entre tags estão",
-    "preenchidos. `change.open` entra na Task 4, `infraSwap` na Task 5, e",
-    "`change.sealed`, `draw` e `seamsUsedOnlyByTheDrawnChange` na Task 6.",
+    "ESTADO: Task 4. `isolation`, `dependencyRule` e `baselineSeams` descrevem",
+    "a árvore atual; `change.open` descreve o custo da mudança #1 nos dois",
+    "lados. `infraSwap` entra na Task 5, e `change.sealed`, `draw` e",
+    "`seamsUsedOnlyByTheDrawnChange` na Task 6.",
+    "",
+    "`change.open` ESTÁ CONTAMINADO POR DESENHO e o próprio bloco diz por quê.",
+    "Ele existe para calibrar o instrumento, não para carregar a conclusão.",
     "",
     "CONTAGEM DE CAMADAS E DE REGRAS ENTRE ARQUITETURAS É COMPARÁVEL COMO",
     "CONTAGEM E NÃO COMO SEMÂNTICA. A camada `entities` do Clean e a camada",
@@ -16,26 +20,32 @@
     "declarada?\" (0 nos dois) e \"cada regra declarada tem fixture que a",
     "dispara?\".",
     "",
+    "`isolation` E `baselineSeams` SÃO MEDIDOS SOBRE A ÁRVORE DE TRABALHO e",
+    "não sobre uma tag. Depois da mudança #1 eles descrevem o repositório",
+    "pós-mudança; os números do baseline estão no `results.json` do commit da",
+    "tag `baseline`, que é onde um terceiro vai buscá-los.",
+    "",
     "ORDEM DE IMPLEMENTAÇÃO, registrada porque o plano a trata como",
     "contramedida de viés: o `01-clean` foi escrito na Task 2 e o `02-ddd` na",
     "Task 3, por AGENTES SEPARADOS, e o do `02-ddd` foi proibido de ler o",
     "`01-clean` — ele construiu a partir do glossário e da tabela de",
-    "conformidade. A mudança #2 inverte a ordem."
+    "conformidade. A mudança #1 foi implementada na ordem Clean → DDD; a",
+    "mudança #2 inverte."
   ],
   "schemaVersion": 1,
   "architectures": [
     "clean",
     "ddd"
   ],
-  "conformanceCases": 13,
+  "conformanceCases": 18,
   "isolation": {
     "clean": {
       "specFile": "01-clean/entities/severe-drug-interaction.spec.ts",
       "rule": "R2",
       "expectedCode": "DRUG_INTERACTION",
       "layer": "clean/entities",
-      "arrangeStatements": 10,
-      "importClosureModules": 12,
+      "arrangeStatements": 11,
+      "importClosureModules": 14,
       "frameworkModulesInClosure": 0,
       "collaboratorDoublesRequired": 0
     },
@@ -45,7 +55,7 @@
       "expectedCode": "DRUG_INTERACTION",
       "layer": "ddd/domain",
       "arrangeStatements": 10,
-      "importClosureModules": 17,
+      "importClosureModules": 19,
       "frameworkModulesInClosure": 0,
       "collaboratorDoublesRequired": 0
     }
@@ -72,22 +82,208 @@
   },
   "baselineSeams": {
     "clean": {
-      "total": 22,
+      "total": 24,
       "byLayer": {
         "adapters": 9,
         "entities": 1,
-        "usecases": 12
+        "usecases": 14
       },
-      "filesScanned": 41
+      "filesScanned": 44
     },
     "ddd": {
-      "total": 22,
+      "total": 26,
       "byLayer": {
-        "application": 6,
-        "domain": 15,
-        "service": 1
+        "application": 8,
+        "domain": 16,
+        "service": 2
       },
-      "filesScanned": 34
+      "filesScanned": 37
+    }
+  },
+  "change": {
+    "open": {
+      "rule": "R7",
+      "code": "SECOND_PRESCRIBER_AUTHORIZATION_REQUIRED",
+      "source": "docs/mudanca-planejada.md",
+      "contaminated": true,
+      "contaminationReason": [
+        "O texto desta mudança está publicado no README deste repositório desde o",
+        "primeiro commit, está na §6.2 do spec e está no plano de implementação.",
+        "As duas arquiteturas foram escritas por quem a conhecia, e nada pode",
+        "desfazer isso. Os números abaixo são publicáveis e comparáveis entre os",
+        "dois lados; o que eles NÃO são é evidência limpa sobre custo de mudança.",
+        "A conclusão do repositório se apoia na mudança #2, sorteada na Task 6."
+      ],
+      "implementationOrder": [
+        "clean",
+        "ddd"
+      ],
+      "implementationOrderNote": "Clean primeiro, DDD depois. A mudança #2 inverte, para que a vantagem de ser o segundo — já tendo pensado o problema uma vez — não caia sempre do mesmo lado.",
+      "from": {
+        "ref": "baseline",
+        "commit": "f82e489d24761e4040f25f3d8050529b859880fa"
+      },
+      "conformanceCasesAdded": 5,
+      "baselineSuiteReplay": {
+        "replayedAgainst": {
+          "ref": "measure/change-1/ddd",
+          "commit": "22855c3b4334466909ba5f34b81bdc1256d15194"
+        },
+        "compiles": true,
+        "collectionFailures": [],
+        "specFilesReplayed": 19,
+        "testsExecuted": 162
+      },
+      "clean": {
+        "to": {
+          "ref": "measure/change-1/clean",
+          "commit": "8393034d709c714efb595a64bd8c27c1dd2607b4"
+        },
+        "pathspec": [
+          "01-clean",
+          "conformance/adapters/clean.ts"
+        ],
+        "filesTouched": {
+          "production": 19,
+          "test": 8
+        },
+        "lines": {
+          "added": 774,
+          "removed": 14,
+          "addedIgnoringWhitespace": 774,
+          "removedIgnoringWhitespace": 14
+        },
+        "layersTouched": [
+          "clean/adapters",
+          "clean/entities",
+          "clean/infrastructure",
+          "clean/usecases"
+        ],
+        "layersTouchedCount": 4,
+        "publicSurfaceDeltaLines": {
+          "added": 215,
+          "removed": 9,
+          "filesChanged": 16
+        },
+        "baselineSuiteReplay": {
+          "untouchedLayers": [],
+          "failuresInTouchedLayers": 10,
+          "failuresInUntouchedLayersOfTheSameArchitecture": 0,
+          "failuresInSharedSpecs": 8,
+          "failuresOutsideTouchedLayers": 8,
+          "failuresOutsideTouchedLayersFiles": [
+            "conformance/conformance.spec.ts",
+            "fixtures/fixtures.spec.ts"
+          ]
+        }
+      },
+      "ddd": {
+        "to": {
+          "ref": "measure/change-1/ddd",
+          "commit": "22855c3b4334466909ba5f34b81bdc1256d15194"
+        },
+        "pathspec": [
+          "02-ddd",
+          "conformance/adapters/ddd.ts"
+        ],
+        "filesTouched": {
+          "production": 17,
+          "test": 6
+        },
+        "lines": {
+          "added": 831,
+          "removed": 30,
+          "addedIgnoringWhitespace": 831,
+          "removedIgnoringWhitespace": 30
+        },
+        "layersTouched": [
+          "ddd/application",
+          "ddd/domain",
+          "ddd/infrastructure",
+          "ddd/service"
+        ],
+        "layersTouchedCount": 4,
+        "publicSurfaceDeltaLines": {
+          "added": 193,
+          "removed": 7,
+          "filesChanged": 13
+        },
+        "baselineSuiteReplay": {
+          "untouchedLayers": [],
+          "failuresInTouchedLayers": 14,
+          "failuresInUntouchedLayersOfTheSameArchitecture": 0,
+          "failuresInSharedSpecs": 8,
+          "failuresOutsideTouchedLayers": 8,
+          "failuresOutsideTouchedLayersFiles": [
+            "conformance/conformance.spec.ts",
+            "fixtures/fixtures.spec.ts"
+          ]
+        }
+      },
+      "threshold": {
+        "whatThisIs": [
+          "O limiar pré-registrado de `docs/mudancas-lacradas.lock`, aplicado por",
+          "`medicao/metrics/threshold.ts`. Ele foi escrito antes de existir número",
+          "nenhum, e é por isso que ele vale: decidir o que conta como diferença",
+          "material depois de ver os números é escolher a régua pelo resultado.",
+          "",
+          "ESTE VEREDITO É SOBRE A MUDANÇA CONTAMINADA. Ele calibra o instrumento;",
+          "a conclusão do repositório é a do `change.sealed`, na Task 6."
+        ],
+        "source": "docs/mudancas-lacradas.lock → preRegisteredThreshold",
+        "criteria": [
+          {
+            "id": "layersTouched",
+            "rule": "diferença absoluta >= 1",
+            "observed": "|4 - 4| = 0",
+            "material": false,
+            "decisive": false
+          },
+          {
+            "id": "filesTouchedRatio",
+            "rule": "razão (maior / menor) >= 1.5",
+            "observed": "19 / 17 = 1.118",
+            "material": false,
+            "decisive": false
+          },
+          {
+            "id": "failuresOutsideTouchedLayers",
+            "rule": "um lado > 0 e o outro == 0",
+            "observed": "8 contra 8",
+            "material": false,
+            "decisive": false
+          }
+        ],
+        "material": false,
+        "decidedBy": [],
+        "verdict": "indistinguível ao ruído de estilo de um autor só"
+      },
+      "shared": {
+        "whatThisIs": [
+          "O que a mudança mexeu e não pertence a lado nenhum: o seed, a tabela de",
+          "conformidade, o contrato comum das duas fachadas e o glossário. Ele é",
+          "medido à parte porque somá-lo a um dos dois lados inflaria aquele lado",
+          "com um custo que os dois pagaram juntos — e escondê-lo faria a conta não",
+          "fechar com o diff que qualquer leitor consegue rodar."
+        ],
+        "pathspec": [
+          ".",
+          ":(exclude)01-clean",
+          ":(exclude)02-ddd",
+          ":(exclude)conformance/adapters/clean.ts",
+          ":(exclude)conformance/adapters/ddd.ts"
+        ],
+        "filesTouched": {
+          "production": 4,
+          "test": 2
+        },
+        "lines": {
+          "added": 269,
+          "removed": 33,
+          "addedIgnoringWhitespace": 269,
+          "removedIgnoringWhitespace": 33
+        }
+      }
     }
   }
 }

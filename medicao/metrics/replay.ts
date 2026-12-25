@@ -30,7 +30,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { classify } from './layers.ts'
+import { ARCHITECTURE_ROOTS, LAYERS, classify, type Architecture } from './layers.ts'
 
 /** O resultado de um teste, sem nada que mude entre duas execuções. */
 export interface TestOutcome {
@@ -176,6 +176,59 @@ export interface FailureClassification {
 }
 
 /**
+ * A classificação por ARQUITETURA, que é a que o `change.<id>` publica.
+ *
+ * Ela existe porque `classifyReplayFailures` responde a uma pergunta sobre uma
+ * árvore inteira, e a comparação precisa de uma pergunta por lado. As três
+ * caixas abaixo são contadas uma a uma, numa passada só, e cada falha cai em
+ * exatamente uma delas:
+ *
+ *   `failuresInTouchedLayers` — esperado e inofensivo: a regra velha foi
+ *     substituída e o teste velho a afirmava.
+ *   `failuresInUntouchedLayersOfTheSameArchitecture` — ESTE é o sinal
+ *     arquitetural. Uma mudança de regra de domínio que derruba um teste de
+ *     outra camada da MESMA arquitetura é precisamente o que a arquitetura em
+ *     camadas existe para evitar.
+ *   `failuresInSharedSpecs` — specs que não pertencem a arquitetura nenhuma
+ *     (`conformance/`, `fixtures/`, `medicao/`). Elas quebram igual para os
+ *     dois lados, porque o que mudou é o controle compartilhado; publicá-las
+ *     à parte é o que impede que esse custo comum pareça custo de um dos
+ *     lados.
+ *
+ * Falhas nos specs da OUTRA arquitetura não entram em nenhuma das três: elas
+ * são contadas do outro lado, e atribuí-las aqui faria o número de um lado
+ * falar do trabalho do outro.
+ *
+ * `failuresOutsideTouchedLayers` é a soma das duas últimas, e é esse o campo
+ * que o limiar pré-registrado do `docs/mudancas-lacradas.lock` lê. As duas
+ * parcelas vão publicadas ao lado da soma, para que ninguém precise acreditar
+ * nela.
+ */
+export interface ArchitectureFailureClassification {
+  /**
+   * AS CAMADAS DESTA ARQUITETURA QUE A MUDANÇA NÃO TOCOU, e este campo é o
+   * mais importante do bloco.
+   *
+   * Ele existe porque `failuresInUntouchedLayersOfTheSameArchitecture` só pode
+   * ser maior que zero se houver camada não tocada. Uma mudança que atravessa
+   * as QUATRO camadas deixa este conjunto vazio, e aí aquele contador é
+   * ZERO POR CONSTRUÇÃO — não porque a arquitetura segurou a mudança, mas
+   * porque não sobrou camada onde a falha pudesse aparecer.
+   *
+   * Publicar a lista é o que separa as duas leituras. Sem ela, um zero
+   * vacuoso teria exatamente a mesma cara de um zero informativo — que é a
+   * classe de defeito que este repositório tem um guarda inteiro para
+   * impedir.
+   */
+  readonly untouchedLayers: readonly string[]
+  readonly failuresInTouchedLayers: number
+  readonly failuresInUntouchedLayersOfTheSameArchitecture: number
+  readonly failuresInSharedSpecs: number
+  readonly failuresOutsideTouchedLayers: number
+  readonly failuresOutsideTouchedLayersFiles: readonly string[]
+}
+
+/**
  * Classifica cada falha pela camada do ARQUIVO DE TESTE, não pela camada do
  * código que a falha acusa — é o arquivo de teste que diz de que camada era a
  * expectativa que deixou de valer.
@@ -211,6 +264,64 @@ export function classifyReplayFailures(
   return {
     failuresInTouchedLayers: inside,
     failuresOutsideTouchedLayers: outside,
+    failuresOutsideTouchedLayersFiles: [...outsideFiles].sort((left, right) =>
+      left.localeCompare(right),
+    ),
+  }
+}
+
+/**
+ * Classifica as falhas de UM replay do ponto de vista de UMA arquitetura.
+ *
+ * `touchedLayers` vem no formato `clean/entities` e é só o da arquitetura
+ * pedida; passar as camadas das duas faria o lado A considerar "tocada" uma
+ * camada que só o lado B mexeu.
+ */
+export function classifyReplayFailuresForArchitecture(
+  outcomes: readonly TestOutcome[],
+  architecture: Architecture,
+  touchedLayers: readonly string[],
+): ArchitectureFailureClassification {
+  const touched = new Set(touchedLayers)
+  const ownRoot = `${ARCHITECTURE_ROOTS[architecture]}/`
+
+  let inTouched = 0
+  let inUntouchedSameArchitecture = 0
+  let inShared = 0
+  const outsideFiles = new Set<string>()
+
+  for (const outcome of outcomes) {
+    if (outcome.status !== 'failed') continue
+    const file = outcome.file.replaceAll('\\', '/')
+    const classification = classify(file)
+
+    if (classification === null) {
+      // Fora das duas arquiteturas: controle compartilhado.
+      inShared += 1
+      outsideFiles.add(file)
+      continue
+    }
+    if (!file.startsWith(ownRoot)) continue // é da outra arquitetura.
+
+    if (touched.has(`${classification.architecture}/${classification.layer}`)) {
+      inTouched += 1
+      continue
+    }
+    inUntouchedSameArchitecture += 1
+    outsideFiles.add(file)
+  }
+
+  const untouchedLayers = LAYERS[architecture]
+    .map((layer) => `${architecture}/${layer}`)
+    .filter((layer) => !touched.has(layer))
+    .sort((left, right) => left.localeCompare(right))
+
+  return {
+    untouchedLayers,
+    failuresInTouchedLayers: inTouched,
+    failuresInUntouchedLayersOfTheSameArchitecture: inUntouchedSameArchitecture,
+    failuresInSharedSpecs: inShared,
+    failuresOutsideTouchedLayers: inUntouchedSameArchitecture + inShared,
     failuresOutsideTouchedLayersFiles: [...outsideFiles].sort((left, right) =>
       left.localeCompare(right),
     ),

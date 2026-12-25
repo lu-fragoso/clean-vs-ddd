@@ -1,7 +1,9 @@
 # Clean Architecture vs DDD
 
 > O mesmo domínio modelado nas duas abordagens, comparado pelo custo de mudar.
-> **Status:** planejamento — ainda sem implementação.
+> **Status:** as duas implementações estão prontas e verdes na mesma tabela de
+> conformidade; a mudança **#1** está implementada e medida nas duas. Faltam a
+> troca de infraestrutura e a mudança **#2**, que é a sorteada.
 
 ## A decisão que este repositório investiga
 
@@ -23,17 +25,29 @@ A escolha não é neutra. Um CRUD tornaria a comparação desonesta — Clean ve
 
 É o mesmo domínio da SAGA do [`hospital-integration`](../hospital-integration). O modelo que sair daqui é o que roda lá.
 
-## A mudança em envelope lacrado
+## As duas mudanças, e por que são duas
 
 Medir "custo de implementar um requisito novo" tem um furo metodológico grave se feito de forma ingênua: **se eu conheço a mudança enquanto escrevo as duas arquiteturas, inconscientemente construo ambas para acomodá-la.** O resultado vira profecia autorrealizável.
 
-A correção: a mudança é escrita em `docs/mudanca-planejada.md` e **commitada antes de qualquer linha das duas implementações**. O histórico do git serve de prova verificável — qualquer avaliador roda `git log` e confirma a ordem.
+A correção usual é escrever a mudança em `docs/mudanca-planejada.md` e commitá-la antes de qualquer linha das implementações, usando o `git log` como prova. **Esse mecanismo resolve uma ameaça e é cego contra outra**, e este repositório diz quais:
 
-A mudança lacrada:
+- **a mudança ser reescrita depois dos fatos** — o commit-antes resolve isso por inteiro;
+- **as implementações serem construídas para acomodar a mudança** — o commit-antes não faz nada contra esta.
+
+E a mudança abaixo é pública desde o **primeiro commit deste README**:
 
 > Medicamento controlado passa a exigir autorização de um segundo prescritor quando a duração ultrapassa 30 dias.
 
-Escolhida por atravessar regra de domínio, novo dado persistido, nova entidade, novo endpoint e autorização. Mudança que toca uma camada só não diferencia arquitetura nenhuma.
+Logo, **o envelope dela já está aberto, e não há como fechá-lo.** Em vez de fingir o contrário, o repositório usa duas mudanças:
+
+| | Mudança #1 | Mudança #2 |
+|---|---|---|
+| Texto | `docs/mudanca-planejada.md` — a de cima, literal | Um de três candidatos em `docs/mudancas-lacradas/`, revelado na Task 6 |
+| Conhecida ao construir as arquiteturas? | **Sim.** Está publicada | O **pool** é conhecido; **qual dos três** não |
+| Papel | **Calibração.** Valida o medidor, o classificador de camadas e o guarda de prosa, com o viés declarado em `contaminated: true` no próprio artefato | **Carrega a conclusão.** É dela que o ADR fala de custo de mudança |
+| Ordem de implementação | Clean primeiro | DDD primeiro — a alternância é parte do desenho |
+
+A mudança #2 está lacrada por `sha256` em [`docs/mudancas-lacradas.lock`](docs/mudancas-lacradas.lock), que é o primeiro commit do repositório depois deste README, e será sorteada por uma rodada futura da rede **drand** — um valor que não existia quando o lacre foi feito. Qualquer pessoa reverifica a rodada contra a rede, hoje ou em cinco anos.
 
 ## Alternativas implementadas
 
@@ -57,6 +71,21 @@ Ferramenta: **`dependency-cruiser`**, configurado com as regras das duas arquite
 
 As contagens e os grafos ficam em `medicao/`. **Desvio consciente da anatomia dos outros repositórios**, onde a pasta é `benchmark/`: aqui não há carga nem latência, apenas contagem de impacto. Chamar isso de benchmark seria impreciso.
 
+## O que já foi medido
+
+A mudança #1 foi implementada nos dois lados e medida. Todo número abaixo tem campo em [`medicao/results.json`](medicao/results.json), e um teste falha se esta página divergir dele.
+
+| | Clean | DDD |
+|---|---|---|
+| Arquivos de produção tocados | `19` <!-- medicao:change.open.clean.filesTouched.production --> | `17` <!-- medicao:change.open.ddd.filesTouched.production --> |
+| Linhas acrescentadas | `774` <!-- medicao:change.open.clean.lines.added --> | `831` <!-- medicao:change.open.ddd.lines.added --> |
+| Camadas atravessadas | `4` <!-- medicao:change.open.clean.layersTouchedCount --> | `4` <!-- medicao:change.open.ddd.layersTouchedCount --> |
+| Violações da própria regra de dependência | `0` <!-- medicao:dependencyRule.clean.violations --> | `0` <!-- medicao:dependencyRule.ddd.violations --> |
+
+As duas passam nos `18` <!-- medicao:conformanceCases --> casos da mesma tabela de conformidade.
+
+Contra o limiar escrito em `docs/mudancas-lacradas.lock` **antes de qualquer número existir**, essa diferença é **indistinguível ao ruído de estilo de um autor só** — e, como a mudança #1 está contaminada por desenho, ela não é a base da conclusão. O [`medicao/README.md`](medicao/README.md) traz os números completos, o veredito contra o limiar e a seção que mais importa: **o que a calibração descobriu que o medidor erra.**
+
 ## A decisão registrada
 
 `docs/adr-001-clean-ou-ddd.md`. O desfecho esperado **não** é "X venceu" — é delimitar em que contexto cada uma compensa, e em que contexto as duas juntas são exagero.
@@ -75,15 +104,16 @@ Os serviços do [`hospital-integration`](../hospital-integration) são escritos 
 
 ## Roadmap
 
-- [ ] `docs/linguagem-ubiqua.md` — vocabulário do domínio de prescrição
-- [ ] `docs/mudanca-planejada.md` — **commitado antes de qualquer implementação**
-- [ ] `01-clean` — implementação em camadas concêntricas
-- [ ] `02-ddd` — implementação com agregados e repositórios
-- [ ] `.dependency-cruiser.js` — regras das duas; violação quebra o build
-- [ ] Teste de isolamento do domínio nas duas
+- [x] `docs/linguagem-ubiqua.md` — vocabulário do domínio de prescrição
+- [x] `docs/mudanca-planejada.md` — **commitado antes de qualquer implementação**
+- [x] `01-clean` — implementação em camadas concêntricas
+- [x] `02-ddd` — implementação com agregados e repositórios
+- [x] `.dependency-cruiser.js` — regras das duas; violação quebra o build
+- [x] Teste de isolamento do domínio nas duas
 - [ ] Repositório Postgres, só para o teste de troca de infraestrutura
-- [ ] A mudança lacrada implementada nas duas, com contagem de impacto
-- [ ] `medicao/` — contagens e grafos de dependência
+- [x] A mudança **#1** (aberta, de calibração) implementada nas duas, com contagem de impacto
+- [ ] A mudança **#2** (lacrada e sorteada) implementada nas duas
+- [x] `medicao/` — contagens e grafos de dependência
 - [ ] `docs/adr-001` — em que contexto cada uma compensa
 
 ## Explicitamente fora de escopo
@@ -97,4 +127,20 @@ TypeScript · Node.js · NestJS · Vitest · **Yarn 4**
 
 ## Como rodar
 
-Ainda não aplicável — o repositório está na fase de definição de escopo.
+```sh
+corepack enable
+yarn install --immutable
+
+yarn build        # tsc --noEmit sobre as duas arquiteturas
+yarn lint:deps    # a Regra da Dependência; violação sai com código 1
+yarn test         # a suíte inteira, incluindo a tabela de conformidade
+yarn medir        # regenera medicao/results.json
+yarn graph        # regenera medicao/grafo/
+
+yarn start:clean  # 01-clean na 3100
+yarn start:ddd    # 02-ddd na 3200
+```
+
+`yarn medir` precisa das tags (`baseline`, `measure/change-1/*`) resolvendo no clone — num clone raso ele recusa rodar em vez de produzir um número errado em silêncio.
+
+O `docker compose up` entra com a troca de infraestrutura, que ainda não foi feita.
