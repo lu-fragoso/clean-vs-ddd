@@ -531,14 +531,25 @@ describe('the real architecture tree', () => {
     expect(() => assertEverythingClassified(report)).not.toThrow()
   })
 
-  it('touches the four layers of 01-clean and no others', () => {
+  it('touches the four layers of each architecture and no others', () => {
     // Pino literal. Uma camada nova aparece aqui antes de aparecer em qualquer
-    // numero publicado, e uma camada que sumisse tambem.
+    // numero publicado, e uma camada que sumisse tambem. A Task 3 acrescentou
+    // as quatro do DDD, e foi este teste que ficou vermelho no momento em que
+    // `02-ddd/` passou a existir — que e exatamente o servico dele.
+    //
+    // Quatro de um lado e quatro do outro e comparavel COMO CONTAGEM e nao
+    // como semantica: `clean/entities` e `ddd/domain` estao a mesma distancia
+    // da borda e nao sao o mesmo objeto. O `linguagem-ubiqua.md` registra o
+    // mapeamento e a ressalva.
     expect(classifyAll(tracked).layersTouched).toEqual([
       'clean/adapters',
       'clean/entities',
       'clean/infrastructure',
       'clean/usecases',
+      'ddd/application',
+      'ddd/domain',
+      'ddd/infrastructure',
+      'ddd/service',
     ])
   })
 })

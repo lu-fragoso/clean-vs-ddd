@@ -1,0 +1,48 @@
+// Os comandos da camada de aplicação, em tipos primitivos.
+//
+// Eles são a fronteira do modelo: do lado de fora tudo é `string` e `number`,
+// porque é o que chega de um corpo JSON; do lado de dentro tudo é objeto de
+// valor, porque é o que o domínio fala. A tradução de um para o outro é
+// trabalho da camada de aplicação e acontece num lugar só — o
+// `PrescribingContextAssembler`. Deixar `string` entrar no agregado faria os
+// objetos de valor serem opcionais na prática, e um objeto de valor opcional
+// não é uma fronteira.
+export interface DosageCommand {
+  readonly amount: number
+  readonly unit: string
+  readonly frequencyPerDay: number
+  readonly durationDays: number
+}
+
+export interface PrescriptionItemCommand {
+  readonly medicationId: string
+  readonly dosage: DosageCommand
+}
+
+export interface IssuePrescriptionCommand {
+  readonly patientId: string
+  readonly prescribedBy: string
+  readonly issuedOn: string
+  readonly items: readonly PrescriptionItemCommand[]
+}
+
+export interface RenewPrescriptionCommand {
+  readonly renewedOn: string
+  readonly original: IssuePrescriptionCommand
+}
+
+/**
+ * O que a aplicação devolve quando a prescrição é emitida.
+ *
+ * A identidade SAI daqui, mesmo que a tabela de conformidade a descarte. Uma
+ * prescrição é uma entidade: quem a emitiu tem direito de saber qual é, e a
+ * borda REST a devolve. É a fachada de conformidade que a joga fora, porque o
+ * contrato comum às duas arquiteturas só fala de desfecho e código.
+ */
+export interface PrescriptionIssued {
+  readonly prescriptionId: string
+  readonly issuedOn: string
+  readonly itemCount: number
+  /** Preenchido só numa renovação: a prescrição que deu origem a esta. */
+  readonly renewedFrom: string | null
+}

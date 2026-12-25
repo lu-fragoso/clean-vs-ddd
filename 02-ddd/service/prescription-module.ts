@@ -1,0 +1,126 @@
+// A composição: o módulo do Nest.
+//
+// POR QUE ELE MORA EM `service/` E NÃO EM `infrastructure/`. Na arquitetura em
+// camadas de Evans, a infraestrutura é a camada de APOIO: as de cima a usam e
+// ela não conhece nenhuma delas. A regra `ddd-service-is-the-edge` escreve isso
+// e quebra o build se `infrastructure/` olhar para `service/`. Um módulo
+// precisa conhecer o controller, os serviços de aplicação e os repositórios
+// concretos ao mesmo tempo — e `service/`, a borda, é a única camada
+// autorizada a conhecer os três. Pôr o módulo na infraestrutura exigiria
+// afrouxar a regra, e a regra é o ponto do repositório.
+//
+// TODO PROVIDER É REGISTRADO POR FÁBRICA, com `inject` explícito, e nunca
+// `providers: [X]`. É a convenção do repositório e aqui ela vale mais do que em
+// qualquer outro lugar: é ela que mantém `domain/` e `application/` livres de
+// decorator, de `design:paramtypes` e portanto de `reflect-metadata`. O preço é
+// este arquivo ser mais verboso que um `@Injectable()` espalhado; o ganho é que
+// um agregado continua sendo construível com `new` dentro de um teste que não
+// sobe contêiner nenhum — que é precisamente o que a métrica de isolamento do
+// domínio mede.
+import { Module } from '@nestjs/common'
+import { IssuePrescriptionService } from '../application/issue-prescription-service.ts'
+import { PrescribingContextAssembler } from '../application/prescribing-context-assembler.ts'
+import { RenewPrescriptionService } from '../application/renew-prescription-service.ts'
+import { InMemoryPrescriptionRepository } from '../infrastructure/in-memory-prescription-repository.ts'
+import {
+  SeededDrugInteractionRepository,
+  SeededMedicationRepository,
+  SeededPatientRepository,
+  SeededPractitionerRepository,
+} from '../infrastructure/seeded-repositories.ts'
+import { SeedSource } from '../infrastructure/seed-source.ts'
+import { PrescriptionController } from './prescription-controller.ts'
+import {
+  DRUG_INTERACTION_REPOSITORY,
+  ISSUE_PRESCRIPTION_SERVICE,
+  MEDICATION_REPOSITORY,
+  PATIENT_REPOSITORY,
+  PRACTITIONER_REPOSITORY,
+  PRESCRIBING_CONTEXT_ASSEMBLER,
+  PRESCRIPTION_REPOSITORY,
+  RENEWAL_POLICY,
+  RENEW_PRESCRIPTION_SERVICE,
+  SEED_SOURCE,
+} from './tokens.ts'
+import type { DrugInteractionRepository } from '../domain/repositories/drug-interaction-repository.ts'
+import type { MedicationRepository } from '../domain/repositories/medication-repository.ts'
+import type { PatientRepository } from '../domain/repositories/patient-repository.ts'
+import type { PractitionerRepository } from '../domain/repositories/practitioner-repository.ts'
+import type { PrescriptionRepository } from '../domain/repositories/prescription-repository.ts'
+import type { RenewalPolicy } from '../domain/model/renewal-policy.ts'
+
+@Module({
+  controllers: [PrescriptionController],
+  providers: [
+    { provide: SEED_SOURCE, useFactory: (): SeedSource => SeedSource.load() },
+    {
+      provide: RENEWAL_POLICY,
+      useFactory: (seed: SeedSource): RenewalPolicy => seed.renewalPolicy,
+      inject: [SEED_SOURCE],
+    },
+    {
+      provide: PATIENT_REPOSITORY,
+      useFactory: (seed: SeedSource): PatientRepository => new SeededPatientRepository(seed),
+      inject: [SEED_SOURCE],
+    },
+    {
+      provide: PRACTITIONER_REPOSITORY,
+      useFactory: (seed: SeedSource): PractitionerRepository =>
+        new SeededPractitionerRepository(seed),
+      inject: [SEED_SOURCE],
+    },
+    {
+      provide: MEDICATION_REPOSITORY,
+      useFactory: (seed: SeedSource): MedicationRepository => new SeededMedicationRepository(seed),
+      inject: [SEED_SOURCE],
+    },
+    {
+      provide: DRUG_INTERACTION_REPOSITORY,
+      useFactory: (seed: SeedSource): DrugInteractionRepository =>
+        new SeededDrugInteractionRepository(seed),
+      inject: [SEED_SOURCE],
+    },
+    {
+      // A única porta cuja implementação a Task 5 troca por Postgres. As
+      // outras quatro leem o seed, que é dado compartilhado e continua em
+      // memória nos dois lados.
+      provide: PRESCRIPTION_REPOSITORY,
+      useFactory: (): PrescriptionRepository => new InMemoryPrescriptionRepository(),
+    },
+    {
+      provide: PRESCRIBING_CONTEXT_ASSEMBLER,
+      useFactory: (
+        patients: PatientRepository,
+        practitioners: PractitionerRepository,
+        medications: MedicationRepository,
+        interactions: DrugInteractionRepository,
+      ): PrescribingContextAssembler =>
+        new PrescribingContextAssembler(patients, practitioners, medications, interactions),
+      inject: [
+        PATIENT_REPOSITORY,
+        PRACTITIONER_REPOSITORY,
+        MEDICATION_REPOSITORY,
+        DRUG_INTERACTION_REPOSITORY,
+      ],
+    },
+    {
+      provide: ISSUE_PRESCRIPTION_SERVICE,
+      useFactory: (
+        assembler: PrescribingContextAssembler,
+        prescriptions: PrescriptionRepository,
+      ): IssuePrescriptionService => new IssuePrescriptionService(assembler, prescriptions),
+      inject: [PRESCRIBING_CONTEXT_ASSEMBLER, PRESCRIPTION_REPOSITORY],
+    },
+    {
+      provide: RENEW_PRESCRIPTION_SERVICE,
+      useFactory: (
+        assembler: PrescribingContextAssembler,
+        prescriptions: PrescriptionRepository,
+        policy: RenewalPolicy,
+      ): RenewPrescriptionService =>
+        new RenewPrescriptionService(assembler, prescriptions, policy),
+      inject: [PRESCRIBING_CONTEXT_ASSEMBLER, PRESCRIPTION_REPOSITORY, RENEWAL_POLICY],
+    },
+  ],
+})
+export class PrescriptionModule {}
