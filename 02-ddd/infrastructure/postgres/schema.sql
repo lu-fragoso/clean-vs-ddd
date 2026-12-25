@@ -1,0 +1,63 @@
+-- O esquema do `02-ddd`, versionado e aplicado por script idempotente na
+-- subida (`apply-schema.ts`). Sem framework de migração: não é o assunto desta
+-- medição.
+--
+-- ESQUEMA PRÓPRIO — `ddd` aqui, `clean` do outro lado. As duas arquiteturas
+-- não compartilham uma linha de código, e compartilhar o esquema seria
+-- compartilhar a decisão de modelagem de persistência, que é uma das coisas
+-- que esta task mede. O efeito colateral útil é que os dois serviços sobem
+-- contra o MESMO banco do compose sem colidir.
+--
+-- A DIFERENÇA QUE O LEITOR DEVE VER ENTRE OS DOIS ESQUEMAS está na tabela de
+-- itens. Aqui ela guarda, além da posologia, a CÓPIA DOS LIMITES DO
+-- MEDICAMENTO no momento da emissão: princípio ativo, se é controlado, dose
+-- diária máxima, duração máxima, unidade. Não é redundância nem desnormalização
+-- por desempenho — é `PrescribedMedication`, a referência por valor entre
+-- agregados, gravada. É o que mantém R3, R5 e a metade controlada de R6
+-- respondíveis de dentro do agregado sem recarregar o catálogo, e é o que faz
+-- uma receita de ontem continuar sendo o que foi prescrito ontem quando a dose
+-- máxima mudar amanhã. O custo em colunas e em linhas de mapeamento é real e
+-- está medido em `infraSwap.ddd.mappingLines`.
+--
+-- `issued_on` É `date` E SAI COMO TEXTO, pela mesma razão do lado Clean: o
+-- driver `pg` converteria `date` para um `Date` de JavaScript no fuso do
+-- processo, e um contêiner em UTC e um Windows em GMT-3 devolveriam dias
+-- diferentes para a mesma linha. Este repositório não tem relógio e não vai
+-- ganhar um pela porta da persistência.
+CREATE SCHEMA IF NOT EXISTS ddd;
+
+-- A IDENTIDADE É ALOCADA PELO REPOSITÓRIO — `nextIdentity()` na interface, no
+-- domínio, desde o baseline. Em memória era um contador; aqui é a sequência do
+-- banco, que é o que a própria interface previa ("uma sequência do Postgres é
+-- uma ida ao banco"). Buracos na sequência continuam esperados: a identidade é
+-- alocada ANTES de o agregado se validar.
+CREATE SEQUENCE IF NOT EXISTS ddd.prescription_identity;
+
+CREATE TABLE IF NOT EXISTS ddd.prescriptions (
+  id            text PRIMARY KEY,
+  patient_id    text NOT NULL,
+  prescribed_by text NOT NULL,
+  issued_on     date NOT NULL,
+  -- Renovar não muda a receita antiga: a renovação é uma prescrição NOVA que
+  -- aponta para a origem. A coluna é a aresta dessa referência.
+  renewed_from  text NULL REFERENCES ddd.prescriptions (id)
+);
+
+-- UMA TABELA SEM REPOSITÓRIO PRÓPRIO, e isso é a fronteira do agregado dita em
+-- SQL: o item entra e sai do banco junto com a prescrição, é identificado por
+-- ela mais a posição, e some com ela.
+CREATE TABLE IF NOT EXISTS ddd.prescription_items (
+  prescription_id   text    NOT NULL REFERENCES ddd.prescriptions (id) ON DELETE CASCADE,
+  position          integer NOT NULL,
+  medication_id     text    NOT NULL,
+  active_ingredient text    NOT NULL,
+  controlled        boolean NOT NULL,
+  max_daily_dose    numeric NOT NULL,
+  max_duration_days integer NOT NULL,
+  medication_unit   text    NOT NULL,
+  amount            numeric NOT NULL,
+  unit              text    NOT NULL,
+  frequency_per_day integer NOT NULL,
+  duration_days     integer NOT NULL,
+  PRIMARY KEY (prescription_id, position)
+);

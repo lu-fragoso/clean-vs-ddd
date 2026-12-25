@@ -5,11 +5,19 @@
 // Ele tem duas metades, e as duas são necessárias:
 //
 //   1. A METADE ESTRUTURAL — varre a superfície pública da classe e exige que
-//      os únicos caminhos de criação sejam `issue` e `renew`. Se alguém
-//      acrescentar um `Prescription.fromRaw(...)` para facilitar a vida da
-//      persistência, este teste quebra pelo nome do método novo. É o guarda
+//      os únicos caminhos de criação sejam os nomeados numa lista LITERAL. Se
+//      alguém acrescentar um `Prescription.fromRaw(...)` para facilitar a vida
+//      da persistência, este teste quebra pelo nome do método novo. É o guarda
 //      contra o atalho que normalmente aparece na Task 5, quando alguém precisa
 //      reconstituir um agregado vindo do banco.
+//
+//      ELE DISPAROU NA TASK 5, que é exatamente o que ele existia para fazer.
+//      A troca de infraestrutura precisou de `reconstitute`, o guarda ficou
+//      vermelho, a porta nova foi examinada em vez de aceita e a lista foi
+//      ampliada por UMA entrada, de propósito — não afrouxada para uma
+//      desigualdade nem para um "começa com". O terceiro caso deste bloco
+//      constrói a quebra que prova que `reconstitute` continua recusando um
+//      item inválido.
 //   2. A METADE COMPORTAMENTAL — constrói, para cada regra, o cenário que a
 //      viola, e exige a recusa. Construir a quebra em vez de imaginá-la é a
 //      disciplina deste repositório.
@@ -34,7 +42,7 @@ import { Patient } from './patient.ts'
 import { Practitioner } from './practitioner.ts'
 import { PrescribingContext } from './prescribing-context.ts'
 import { Prescription } from './prescription.ts'
-import type { PrescriptionItem } from './prescription-item.ts'
+import { PrescriptionItem } from './prescription-item.ts'
 import { PrescriptionDate } from './prescription-date.ts'
 import { SevereInteractionPolicy } from '../services/severe-interaction-policy.ts'
 
@@ -114,13 +122,13 @@ function rejectionCodeOf(attempt: () => unknown): string {
 }
 
 describe('the public surface of the aggregate root', () => {
-  it('offers no way in other than issue and renew', () => {
-    // Criação só pela fábrica estática: a lista de métodos estáticos é
-    // literal, e um `fromRaw` ou um `restore` novo quebra aqui pelo nome.
+  it('offers no way in other than issue, reconstitute and renew', () => {
+    // Criação só pelas fábricas estáticas: a lista é LITERAL, e um `fromRaw`
+    // ou um `restore` novo quebra aqui pelo nome.
     const staticMembers = Object.getOwnPropertyNames(Prescription)
       .filter((name) => !['length', 'name', 'prototype'].includes(name))
       .sort()
-    expect(staticMembers).toEqual(['issue'])
+    expect(staticMembers).toEqual(['issue', 'reconstitute'])
 
     // E nenhuma mutação de item na instância: nada de `addItem`, `setDosage`
     // ou `removeItem`, que são os nomes pelos quais a invariante de conjunto
@@ -184,6 +192,84 @@ describe('the public surface of the aggregate root', () => {
     expect(escaped).toHaveLength(0)
 
     expect(prescription.itemCount).toBe(1)
+  })
+
+  // --------------------------------------------------------------------
+  // `reconstitute`, a porta que a troca de infraestrutura abriu.
+  //
+  // Os três testes abaixo existem para que ela seja uma porta DECLARADA e não
+  // uma porta dos fundos. Eles respondem, nesta ordem: o que ela preserva, o
+  // que ela recusa, e por que não existe item inválido para entregar a ela.
+  // --------------------------------------------------------------------
+  it('brings a stored prescription back without re-running the context rules', () => {
+    const stored = Prescription.reconstitute({
+      id: PrescriptionId.of('presc-0007'),
+      patientId: allergicToAmoxicillin.id,
+      prescribedBy: unlicensed.id,
+      issuedOn: PrescriptionDate.parse('2026-03-01'),
+      items: [
+        PrescriptionItem.of(
+          morphine.asPrescribed(),
+          Dosage.of({ amount: 10, unit: 'mg', frequencyPerDay: 2, durationDays: 20 }),
+        ),
+      ],
+      renewedFrom: PrescriptionId.of('presc-0003'),
+    })
+
+    // O paciente é alérgico a OUTRA coisa e o prescritor não tem licença para
+    // controlados: por `issue` isto seria recusado por R4. Lido do banco, não
+    // é — R1, R2 e R4 foram avaliadas na emissão, e reavaliá-las na leitura
+    // faria o passado mudar quando o catálogo mudasse. É deliberado e é o
+    // ponto do teste.
+    expect(stored.id).toBe('presc-0007')
+    expect(stored.renewedFrom).toBe('presc-0003')
+    expect(stored.itemCount).toBe(1)
+    expect(stored.containsControlledMedication()).toBe(true)
+  })
+
+  it('refuses to bring back a stored prescription with no item', () => {
+    expect(() =>
+      Prescription.reconstitute({
+        id: PrescriptionId.of('presc-0008'),
+        patientId: withoutAllergies.id,
+        prescribedBy: licensed.id,
+        issuedOn: PrescriptionDate.parse('2026-03-01'),
+        items: [],
+        renewedFrom: null,
+      }),
+    ).toThrow(InvariantViolation)
+  })
+
+  it('cannot be handed an item that breaks R3 or R5, because no such item can be built', () => {
+    // A QUEBRA CONSTRUÍDA: uma linha corrompida no banco, com duração acima do
+    // teto que a PRÓPRIA LINHA declara. Ela é recusada na leitura, porque o
+    // único caminho para um `PrescriptionItem` é `PrescriptionItem.of`, que
+    // avalia R3 e R5 contra o `PrescribedMedication` gravado dentro do item.
+    expect(
+      rejectionCodeOf(() =>
+        PrescriptionItem.of(
+          amoxicillin.asPrescribed(),
+          Dosage.of({ amount: 500, unit: 'mg', frequencyPerDay: 3, durationDays: 11 }),
+        ),
+      ),
+    ).toBe('MAX_DURATION_EXCEEDED')
+
+    // E o guarda estrutural que sustenta a frase "não existe outro caminho":
+    // uma fábrica estática só, e construtor inacessível — a mesma técnica de
+    // tipo condicional usada acima para `Prescription`, pelo mesmo motivo
+    // (`private` do TypeScript não existe em runtime).
+    const staticMembers = Object.getOwnPropertyNames(PrescriptionItem)
+      .filter((name) => !['length', 'name', 'prototype'].includes(name))
+      .sort()
+    expect(staticMembers).toEqual(['of'])
+
+    type ItemConstructorIsInaccessible = typeof PrescriptionItem extends new (
+      ...args: never[]
+    ) => unknown
+      ? false
+      : true
+    const itemConstructorIsInaccessible: ItemConstructorIsInaccessible = true
+    expect(itemConstructorIsInaccessible).toBe(true)
   })
 })
 

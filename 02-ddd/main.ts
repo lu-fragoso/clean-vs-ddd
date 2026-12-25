@@ -12,14 +12,35 @@
 // é levantado.
 import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
+import { repositoryKind } from './infrastructure/configuration.ts'
+import { applySchema } from './infrastructure/postgres/apply-schema.ts'
+import { postgresPool } from './infrastructure/postgres/pool.ts'
 import { PrescriptionModule } from './service/prescription-module.ts'
 
 const PORT = 3200
 
+/**
+ * O ESQUEMA É APLICADO AQUI, ANTES do `listen`, e não na primeira consulta.
+ *
+ * Aplicar na primeira consulta faria a primeira requisição pagar a criação das
+ * tabelas e — o que importa mais — faria um banco inacessível aparecer como
+ * erro 500 de uma prescrição em vez de como falha de subida. Aqui um banco
+ * fora do ar derruba o processo, que é o modo de falha legível.
+ *
+ * `applySchema` é idempotente: todo comando de `schema.sql` é `IF NOT EXISTS`,
+ * e subir duas vezes contra o mesmo volume não é diferente de subir uma.
+ */
 async function bootstrap(): Promise<void> {
+  if (repositoryKind() === 'postgres') {
+    await applySchema(postgresPool())
+    process.stdout.write('02-ddd: postgres schema applied\n')
+  }
+
   const application = await NestFactory.create(PrescriptionModule)
   await application.listen(PORT)
-  process.stdout.write(`02-ddd listening on http://localhost:${PORT}\n`)
+  process.stdout.write(
+    `02-ddd listening on http://localhost:${PORT} (repository: ${repositoryKind()})\n`,
+  )
 }
 
 void bootstrap()
