@@ -4,10 +4,10 @@
 // roda esta configuração e sai com código 1 em qualquer violação — no CI, antes
 // dos testes.
 //
-// ESTADO: as regras transversais estão aqui desde a Task 1. As regras das duas
-// arquiteturas entram junto com elas — as do Clean na Task 2, as do DDD na
-// Task 3 —, e entram ANTES do código das camadas, de propósito: a regra que
-// nasce primeiro governa; a que nasce depois é descrição do que já aconteceu.
+// ESTADO: as regras transversais estão aqui desde a Task 1; as quatro do Clean
+// entraram na Task 2 e as do DDD entram na Task 3. Em cada caso elas entram
+// ANTES do código das camadas, de propósito: a regra que nasce primeiro
+// governa; a que nasce depois é descrição do que já aconteceu.
 //
 // O que esta verificação NÃO pega, escrito aqui e no README para que uma
 // configuração verde não seja confundida com arquitetura correta:
@@ -27,9 +27,111 @@
 //      assertada por contagem — Tasks 2 e 3.
 //   5. Arquivo fora de qualquer camada. Ver `no-orphan-layers` abaixo.
 
+// POR QUE `.spec.ts` ESTÁ FORA DO `from` DAS QUATRO REGRAS DO CLEAN, dito aqui
+// em vez de escondido numa expressão regular.
+//
+// A Regra da Dependência governa o CÓDIGO DE PRODUÇÃO: é sobre o que o sistema
+// montado conhece. Um teste de `entities/` que importa `vitest` não faz a
+// camada de entidades conhecer o vitest em produção — o arquivo de teste não
+// está no fecho de imports de `main.ts`. Pôr os specs sob a regra obrigaria a
+// abrir uma exceção para o framework de teste, e uma exceção aberta na regra é
+// pior que uma exceção declarada fora dela.
+//
+// O que um teste importa NÃO fica sem guarda: ele é MEDIDO, não proibido. Os
+// campos `isolation.<arch>.importClosureModules`,
+// `isolation.<arch>.frameworkModulesInClosure` e
+// `isolation.<arch>.collaboratorDoublesRequired` contam exatamente isso, e o
+// §6.3 do spec usa esse número como um dos três testes da comparação. Um spec
+// de domínio que arrastasse o Nest apareceria como número maior, que é
+// justamente o que se quer comparar entre as duas arquiteturas — e não como
+// erro de lint num dos lados.
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
+    // ---------------------------------------------------------------------
+    // 01-clean — a Regra da Dependência aponta para DENTRO.
+    //
+    // As quatro regras abaixo nasceram ANTES de `01-clean/` ter um arquivo
+    // sequer, e isso é parte do método: a regra que nasce primeiro governa; a
+    // que nasce depois é descrição do que já aconteceu. Cada uma tem uma
+    // fixture negativa em `medicao/fixtures/depcruise/clean/<nome-da-regra>/`
+    // que a dispara e NÃO dispara nenhuma outra, e `medicao/depcruise.spec.ts`
+    // assere que o número de regras declaradas é igual ao número de regras com
+    // fixture — uma regra nova sem fixture quebra a suíte.
+    // ---------------------------------------------------------------------
+    {
+      // O centro dos círculos concêntricos. `entities/` não conhece NADA: nem
+      // outra camada, nem pacote de `node_modules`. A única coisa que ela pode
+      // importar além de si mesma é um builtin do Node (`node:`), e é por isso
+      // que a condição é `dependencyTypesNot: ['core']` e não uma lista de
+      // nomes de pacote — uma lista de nomes proíbe o que o autor lembrou de
+      // escrever; `dependencyTypesNot` proíbe o que ainda não foi inventado.
+      name: 'clean-entities-are-pure',
+      comment:
+        'entities/ is the centre of the circles: it may import other entities and node: builtins, ' +
+        'and nothing else — no other layer, no package from node_modules. ' +
+        'Enterprise business rules that know a package know its release calendar too.',
+      severity: 'error',
+      from: { path: '^01-clean/entities/', pathNot: '\\.spec\\.ts$' },
+      to: {
+        pathNot: '^01-clean/entities/',
+        dependencyTypesNot: ['core'],
+      },
+    },
+    {
+      // Os casos de uso orquestram o domínio e declaram as *ports*. Eles podem
+      // olhar para dentro (`entities/`) e nunca para fora. `main.ts` entra na
+      // lista porque o classificador de camadas o trata como infraestrutura —
+      // ver `medicao/metrics/layers.ts`, que é a fonte única dessa pergunta.
+      name: 'clean-usecases-inward',
+      comment:
+        'usecases/ may look inward at entities/ and must not reach outward to adapters/ or infrastructure/. ' +
+        'A use case that knows its adapter has stopped being a use case.',
+      severity: 'error',
+      from: { path: '^01-clean/usecases/', pathNot: '\\.spec\\.ts$' },
+      to: { path: ['^01-clean/(adapters|infrastructure)/', '^01-clean/main\\.ts$'] },
+    },
+    {
+      // O anel dos adaptadores converte entre o formato do mundo e o formato
+      // dos casos de uso. Ele pode conhecer casos de uso e entidades; não pode
+      // conhecer o anel que o instancia.
+      name: 'clean-adapters-inward',
+      comment:
+        'adapters/ may look inward at usecases/ and entities/ and must not reach outward to infrastructure/. ' +
+        'The ring that converts formats must not know the ring that wires it up.',
+      severity: 'error',
+      from: { path: '^01-clean/adapters/', pathNot: '\\.spec\\.ts$' },
+      to: { path: ['^01-clean/infrastructure/', '^01-clean/main\\.ts$'] },
+    },
+    {
+      // Redundante com `clean-entities-are-pure` para `entities/` e NÃO
+      // redundante para `usecases/`, que pode importar pacotes em geral (uma
+      // biblioteca de datas, por exemplo) e não pode importar o framework.
+      //
+      // As duas formas do alvo existem porque o especificador pode ou não
+      // resolver: quando resolve, o caminho é `.../node_modules/@nestjs/...`;
+      // quando não resolve — e é o caso nas fixtures negativas, cruzadas a
+      // partir de um diretório sem `node_modules` próprio —, o que sobra é o
+      // nome cru do pacote. Uma regra que só cobrisse a primeira forma passaria
+      // verde exatamente na fixture que existe para derrubá-la.
+      name: 'clean-no-framework-inside',
+      comment:
+        'entities/ and usecases/ must not import @nestjs/*, express or pg. ' +
+        'The framework lives at the edge, in infrastructure/, and the inner rings are testable without it.',
+      severity: 'error',
+      from: { path: '^01-clean/(entities|usecases)/', pathNot: '\\.spec\\.ts$' },
+      to: {
+        path: [
+          '(^|/)node_modules/(@nestjs|express|pg)(/|$)',
+          '^(@nestjs|express|pg)(/|$)',
+        ],
+      },
+    },
+
+    // ---------------------------------------------------------------------
+    // Regras transversais — valem para as duas arquiteturas.
+    // ---------------------------------------------------------------------
     {
       // As duas arquiteturas não compartilham UMA LINHA de código. O que elas
       // compartilham é dado: `fixtures/seed.json` e `fixtures/conformance.json`.
@@ -107,10 +209,21 @@ module.exports = {
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
 
+    // `doNotFollow` e NÃO `exclude` para `node_modules`, e a diferença entre
+    // os dois é a diferença entre uma regra que funciona e uma que é
+    // decoração.
+    //
+    // `doNotFollow` deixa o pacote NO GRAFO como folha e não entra nele;
+    // `exclude` apaga o pacote do grafo inteiro. A Task 2 descobriu isto do
+    // jeito certo — construindo a fixture que deveria ficar vermelha e vendo-a
+    // ficar verde: com `node_modules` em `exclude`, o import de
+    // `@nestjs/common` simplesmente não existia no resultado, e
+    // `clean-no-framework-inside` passava 100% e ia passar para sempre. É
+    // literalmente o ponto cego nº 4 da lista acima, encontrado dentro da
+    // própria configuração que o descreve.
     doNotFollow: { path: 'node_modules' },
     exclude: {
       path: [
-        'node_modules',
         '^\.yarn/',
         '^\.git/',
         // As fixtures negativas violam as regras de propósito: é essa a função
