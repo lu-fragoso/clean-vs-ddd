@@ -1,0 +1,136 @@
+# Linguagem ubíqua — prescrição médica
+
+O vocabulário do domínio, em português e em inglês, com os nomes exatos que
+aparecem no código das duas implementações.
+
+**Por que existe um glossário bilíngue.** A §2.6 do spec manda identificadores,
+nomes de classe, valores de domínio e códigos de erro em **inglês**, e
+documentação em **português**. Um domínio clínico discutido em português e
+escrito em inglês precisa do par registrado em algum lugar, ou a "linguagem
+ubíqua" vira duas linguagens — que é exatamente o problema que o DDD nomeia.
+
+**Por que ele vale para as duas pastas.** O `01-clean` e o `02-ddd` não
+compartilham uma linha de código. O que eles compartilham é dado
+(`fixtures/seed.json`, `fixtures/conformance.json`) e vocabulário — este
+arquivo. Se os dois lados chamarem a mesma coisa por nomes diferentes, a
+comparação de custo de mudança passa a medir também a tradução.
+
+---
+
+## Conceitos
+
+| Português | Inglês (no código) | O que é |
+|---|---|---|
+| Prescrição | `Prescription` | A receita emitida. Raiz do agregado no `02-ddd`. |
+| Item da prescrição | `PrescriptionItem` | Um medicamento prescrito, com sua posologia. Vive **dentro** da prescrição; não existe sozinho. |
+| Paciente | `Patient` | Quem recebe a prescrição. Carrega `allergies`. |
+| Profissional / Prescritor | `Practitioner` / `prescriber` | Ver a nota sobre este par logo abaixo. |
+| Medicamento | `Medication` | `activeIngredient`, `controlled`, `maxDailyDose`, `maxDurationDays`. |
+| Princípio ativo | `ActiveIngredient` | A substância. É por princípio ativo que alergia e interação são avaliadas, nunca por marca. |
+| Medicamento controlado | `controlled: boolean` em `Medication` | Exige prescritor com licença para controlados (R4). |
+| Interação medicamentosa | `DrugInteraction` | Par de princípios ativos mais a severidade. |
+| Severidade | `severity` | `'mild' \| 'moderate' \| 'severe'`. Só `severe` recusa (R2). |
+| Posologia | `Dosage` | Objeto de valor: `amount` + `unit` + `frequencyPerDay` + `durationDays`. |
+| Dose | `amount` | A quantidade de uma tomada. |
+| Frequência diária | `frequencyPerDay` | Quantas tomadas por dia. |
+| Duração | `durationDays` | Por quantos dias. |
+| Dose diária máxima | `maxDailyDose` | Teto de `amount × frequencyPerDay` (R5). |
+| Duração máxima | `maxDurationDays` | Teto de `durationDays` (R3). |
+| CRM | `Crm` | Objeto de valor: registro profissional. Formato `CRM/<UF> <números>`. |
+| Licença para controlados | `controlledLicense` | Atributo do `Practitioner` exigido por R4. |
+| Renovação | `renewal` | Reemissão de uma prescrição dentro da janela de validade (R6). |
+| Janela de validade | `validityWindowDays` | Por quantos dias a prescrição pode ser renovada. |
+| Dispensação | `Dispensation` | **Está no glossário e fora do código.** Ver abaixo. |
+
+### O par `Prescritor` / `prescriber` / `Practitioner`
+
+A §6.1 do spec lista "Prescritor" como linguagem ubíqua; a §2.6 manda
+`Practitioner`, seguindo o FHIR. As duas se resolvem sem conflito assim:
+
+- **`Practitioner`** é a **pessoa** — a entidade que tem nome, `Crm` e
+  `controlledLicense`. É o nome do tipo.
+- **`prescriber`** é o **papel** que ela exerce numa prescrição específica. É o
+  nome do campo: `prescribedBy: PractitionerId`.
+
+Um `Practitioner` só é "prescritor" em relação a uma prescrição. A distinção não
+é preciosismo de nomenclatura: a mudança #1 (`docs/mudanca-planejada.md`)
+introduz um **segundo prescritor** que autoriza sem prescrever, e sem separar a
+pessoa do papel esse conceito não tem onde morar.
+
+### `Dispensation` fica no glossário e fora do código
+
+A §6.1 lista "Dispensação" na linguagem ubíqua, e ela é vocabulário real do
+domínio — por isso está na tabela. Mas implementá-la acrescenta um **segundo
+agregado** (quem dispensou, quando, quanto, saldo restante) sem acrescentar
+sinal nenhum à comparação entre Arquitetura Limpa e DDD: as duas abordagens
+fariam a mesma coisa duas vezes.
+
+Ela vai para o `hospital-integration`, onde a SAGA precisa dela de verdade.
+Está **declarado**, e não omitido, porque um leitor que conhece a §6.1 vai
+procurá-la.
+
+---
+
+## As regras
+
+Os seis códigos de erro, em inglês, exatamente como aparecem em
+`fixtures/conformance.json` e nas duas implementações.
+
+| Id | Regra | Código |
+|---|---|---|
+| R1 | Não prescrever medicamento cujo princípio ativo está nas alergias do paciente | `ALLERGY_CONFLICT` |
+| R2 | Dois itens da **mesma** prescrição com interação severa entre princípios ativos | `DRUG_INTERACTION` |
+| R3 | `durationDays` do item acima do `maxDurationDays` do medicamento | `MAX_DURATION_EXCEEDED` |
+| R4 | Medicamento controlado exige prescritor com licença para controlados | `CONTROLLED_LICENSE_REQUIRED` |
+| R5 | `amount × frequencyPerDay` acima do `maxDailyDose` do medicamento | `DAILY_DOSE_EXCEEDED` |
+| R6 | Renovação só dentro da janela de validade e só se nenhum item for controlado | `RENEWAL_WINDOW_EXPIRED` |
+
+**Fronteiras, ditas por extenso porque "acima" e "até" são onde se erra:**
+
+- R3 recusa quando `durationDays > maxDurationDays`. Exatamente no limite,
+  **aceita**.
+- R5 recusa quando `amount × frequencyPerDay > maxDailyDose`. Exatamente no
+  limite, **aceita**.
+- R6 recusa quando a data de renovação é **posterior** a
+  `issuedOn + validityWindowDays`. No último dia da janela, **aceita**.
+
+**Datas são parâmetro, nunca relógio.** `issuedOn` e `renewedOn` entram no
+comando como string `YYYY-MM-DD`. Nenhuma das duas implementações chama
+`new Date()` sem argumento em caminho de domínio: dois executores da mesma
+tabela de conformidade têm de produzir o mesmo resultado em qualquer dia.
+
+### R2 é a regra da medição de isolamento
+
+Nos dois lados, o teste de isolamento do domínio exercita **R2**, e isso é uma
+escolha, não um acaso. R2 é a única das seis que é sobre o **conjunto** de itens
+e não sobre um item isolado — é a invariante que justifica a fronteira do
+agregado, e é onde as duas abordagens mais divergem sobre onde a regra mora.
+
+Um guarda no medidor assere que os specs de isolamento dos dois lados produzem
+`DRUG_INTERACTION`. Medir isolamento com cada lado exercitando uma regra
+diferente compararia duas coisas distintas e chamaria o resultado de
+comparação.
+
+---
+
+## As camadas, e o nome que cada repositório dá a elas
+
+| `01-clean` | `02-ddd` | Camada em Evans | O que mora ali |
+|---|---|---|---|
+| `entities/` | `domain/` | Domínio (*Domain*) | As seis regras, as entidades, os objetos de valor, as interfaces de repositório |
+| `usecases/` | `application/` | Aplicação (*Application*) | Orquestração, transação, as *ports* de saída |
+| `adapters/` | `service/` | Apresentação / Infraestrutura | A borda REST fina, o presenter |
+| `infrastructure/` | `infrastructure/` | Infraestrutura | Nest, repositórios concretos, bootstrap |
+
+**Por que `service/` e não `presentation/` no `02-ddd`:** é o nome que o
+material do Módulo 2 · Unidade 2 dá à camada de entrada, e este repositório
+segue a ementa. Quem conhece o canon de Evans estranha, e é para esse leitor que
+esta tabela existe.
+
+**O que a tabela NÃO autoriza.** Contagem de camadas entre as duas arquiteturas
+é comparável **como contagem** e não **como semântica**. A camada `entities` do
+Clean e a camada `domain` do DDD ocupam a mesma linha aqui porque estão à mesma
+distância da borda, não porque sejam o mesmo objeto. `medicao/results.json`
+registra `layersTouched` para os dois lados e o ADR cita os dois números — e
+nenhum texto deste repositório pode escrever "as duas tocaram 4 camadas, logo
+custaram o mesmo".
