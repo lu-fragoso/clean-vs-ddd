@@ -24,6 +24,17 @@ export interface DosageInput {
 export interface PrescriptionItemInput {
   readonly medicationId: MedicationId
   readonly dosage: DosageInput
+  /**
+   * A justificativa de não-substituição, em texto cru.
+   *
+   * OPCIONAL AQUI E OBRIGATÓRIA NA ENTIDADE, e a assimetria é deliberada: isto
+   * é um modelo de requisição, onde a ausência de um campo é a forma normal de
+   * dizer "não há", e a entidade é onde a ausência precisa ser declarada. A
+   * tradução de uma para a outra acontece num lugar só — o
+   * `PrescriptionAssembler` —, que é o mesmo lugar onde `string` vira objeto
+   * de valor.
+   */
+  readonly substitutionRefusalReason?: string | null
 }
 
 export interface IssuePrescriptionCommand {

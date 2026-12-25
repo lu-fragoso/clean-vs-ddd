@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest'
 import { Crm } from './crm.ts'
 import { Dosage } from './dosage.ts'
 import { DrugInteraction, DrugInteractionIndex } from './drug-interaction.ts'
+import { HealthPlanFormulary } from './health-plan.ts'
 import { Medication } from './medication.ts'
 import { Patient } from './patient.ts'
 import { Practitioner } from './practitioner.ts'
@@ -42,15 +43,20 @@ describe('severe drug interaction', () => {
     const aspirin = new Medication('med-aspirin-100', 'AAS 100 mg', 'aspirin', false, 300, 'mg', 180)
     const rules = new PrescriptionRules(
       new DrugInteractionIndex([new DrugInteraction('aspirin', 'warfarin', 'severe')], 'severe'),
+      // Um formulário que cobre os dois: R8 e R9 têm spec próprio, e aqui elas
+      // precisam estar fora do caminho — um formulário vazio faria toda
+      // prescrição deste arquivo ser recusada por falta de justificativa, e o
+      // teste de R2 passaria a falhar por uma regra que não é a dele.
+      new HealthPlanFormulary('plan-pleno', ['warfarin', 'aspirin']),
     )
     const prescription = new Prescription(
       'presc-0001',
-      new Patient('pat-bruno', 'Bruno Teixeira', []),
+      new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'),
       new Practitioner('prac-silva', 'Dra. Helena Silva', Crm.parse('CRM/MG 112233'), true),
       PrescriptionDate.fromIso('2026-03-01'),
       [
-        new PrescriptionItem(warfarin, new Dosage(5, 'mg', 1, 30)),
-        new PrescriptionItem(aspirin, new Dosage(100, 'mg', 1, 30)),
+        new PrescriptionItem(warfarin, new Dosage(5, 'mg', 1, 30), null),
+        new PrescriptionItem(aspirin, new Dosage(100, 'mg', 1, 30), null),
       ],
     )
 
@@ -70,15 +76,16 @@ describe('severe drug interaction', () => {
     )
     const rules = new PrescriptionRules(
       new DrugInteractionIndex([new DrugInteraction('aspirin', 'ibuprofen', 'moderate')], 'severe'),
+      new HealthPlanFormulary('plan-pleno', ['aspirin', 'ibuprofen']),
     )
     const prescription = new Prescription(
       'presc-0002',
-      new Patient('pat-bruno', 'Bruno Teixeira', []),
+      new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'),
       new Practitioner('prac-silva', 'Dra. Helena Silva', Crm.parse('CRM/MG 112233'), true),
       PrescriptionDate.fromIso('2026-03-01'),
       [
-        new PrescriptionItem(aspirin, new Dosage(100, 'mg', 1, 30)),
-        new PrescriptionItem(ibuprofen, new Dosage(400, 'mg', 2, 7)),
+        new PrescriptionItem(aspirin, new Dosage(100, 'mg', 1, 30), null),
+        new PrescriptionItem(ibuprofen, new Dosage(400, 'mg', 2, 7), null),
       ],
     )
 
@@ -89,13 +96,14 @@ describe('severe drug interaction', () => {
     const aspirin = new Medication('med-aspirin-100', 'AAS 100 mg', 'aspirin', false, 300, 'mg', 180)
     const rules = new PrescriptionRules(
       new DrugInteractionIndex([new DrugInteraction('aspirin', 'aspirin', 'severe')], 'severe'),
+      new HealthPlanFormulary('plan-pleno', ['aspirin']),
     )
     const prescription = new Prescription(
       'presc-0003',
-      new Patient('pat-bruno', 'Bruno Teixeira', []),
+      new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno'),
       new Practitioner('prac-silva', 'Dra. Helena Silva', Crm.parse('CRM/MG 112233'), true),
       PrescriptionDate.fromIso('2026-03-01'),
-      [new PrescriptionItem(aspirin, new Dosage(100, 'mg', 1, 30))],
+      [new PrescriptionItem(aspirin, new Dosage(100, 'mg', 1, 30), null)],
     )
 
     expect(rules.firstViolation(prescription)).toBeNull()

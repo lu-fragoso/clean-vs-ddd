@@ -24,7 +24,28 @@
     "Nenhuma data é lida de relógio: `issuedOn` e `renewedOn` são parâmetro do",
     "comando. A janela de renovação é `policy.renewalValidityWindowDays` do",
     "seed, hoje 30 dias — uma prescrição de 2026-03-01 é renovável até",
-    "2026-03-31, inclusive."
+    "2026-03-31, inclusive.",
+    "",
+    "OS OITO ÚLTIMOS CASOS SÃO A MUDANÇA #2, a sorteada — o texto está em",
+    "`docs/mudancas-lacradas/b.md`, e estes oito são exatamente os que ele",
+    "lista. R8, R9 e R10: item fora do formulário do plano sem justificativa,",
+    "justificativa num item que o formulário cobre, e justificativa curta",
+    "demais.",
+    "",
+    "Eles entram com o SEGUNDO lado implementado, e não com o primeiro: um caso",
+    "novo exige que as DUAS arquiteturas o satisfaçam, e com a primeira a",
+    "segunda ficaria vermelha. A consequência é uma assimetria real e",
+    "declarada — o primeiro lado é escrito contra o requisito, o segundo contra",
+    "o requisito mais a tabela. Nesta mudança o primeiro foi o DDD; na mudança",
+    "#1 foi o Clean. A alternância é a contramedida, e nomeá-la é a outra",
+    "metade dela.",
+    "",
+    "AUSENTE NÃO É VAZIO. Um item sem `substitutionRefusalReason` não tem",
+    "justificativa e cai em R8 se estiver fora do formulário; um item com o",
+    "campo presente e curto demais cai em R10. Os dois têm código próprio, e é",
+    "por isso que nenhum caso abaixo manda texto vazio: isso seria uma terceira",
+    "coisa, e a propriedade de uma regra violada por caso exige que cada caso",
+    "diga uma coisa só."
   ],
 
   "cases": [
@@ -279,6 +300,157 @@
             }
           ]
         }
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "accepted-formulary-covered-without-justification",
+      "description": "accepts an item the health plan formulary covers, with no justification",
+      "rule": "R8",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-ana",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-metformin-850",
+            "dosage": { "amount": 850, "unit": "mg", "frequencyPerDay": 2, "durationDays": 30 }
+          }
+        ]
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "accepted-uncovered-with-a-justification",
+      "description": "accepts an item outside the formulary when it carries a justification",
+      "rule": "R8",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-ana",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-ibuprofen-400",
+            "dosage": { "amount": 400, "unit": "mg", "frequencyPerDay": 2, "durationDays": 7 },
+            "substitutionRefusalReason": "patient reacted badly to generic version"
+          }
+        ]
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "rejected-uncovered-without-justification",
+      "description": "rejects an item outside the formulary of the patient health plan when it carries no justification",
+      "rule": "R8",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-ana",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-ibuprofen-400",
+            "dosage": { "amount": 400, "unit": "mg", "frequencyPerDay": 2, "durationDays": 7 }
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "UNCOVERED_WITHOUT_JUSTIFICATION" }
+    },
+    {
+      "id": "rejected-unnecessary-substitution-reason",
+      "description": "rejects a justification on an item the formulary already covers",
+      "rule": "R9",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-ana",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-metformin-850",
+            "dosage": { "amount": 850, "unit": "mg", "frequencyPerDay": 2, "durationDays": 30 },
+            "substitutionRefusalReason": "patient reacted badly to generic version"
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "UNNECESSARY_SUBSTITUTION_REASON" }
+    },
+    {
+      "id": "rejected-substitution-reason-too-short",
+      "description": "rejects a justification of nineteen useful characters",
+      "rule": "R10",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-ana",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-ibuprofen-400",
+            "dosage": { "amount": 400, "unit": "mg", "frequencyPerDay": 2, "durationDays": 7 },
+            "substitutionRefusalReason": "prior adverse event"
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "SUBSTITUTION_REASON_TOO_SHORT" }
+    },
+    {
+      "id": "rejected-patient-plan-without-a-formulary",
+      "description": "rejects an item for a patient whose plan has no formulary at all, because an unregistered formulary covers nothing",
+      "rule": "R8",
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-carla",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-metformin-850",
+            "dosage": { "amount": 850, "unit": "mg", "frequencyPerDay": 2, "durationDays": 30 }
+          }
+        ]
+      },
+      "expected": { "outcome": "rejected", "code": "UNCOVERED_WITHOUT_JUSTIFICATION" }
+    },
+    {
+      "id": "boundary-substitution-reason-exactly-at-the-minimum",
+      "description": "accepts a justification of exactly twenty useful characters",
+      "rule": "R10",
+      "boundary": true,
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-ana",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-ibuprofen-400",
+            "dosage": { "amount": 400, "unit": "mg", "frequencyPerDay": 2, "durationDays": 7 },
+            "substitutionRefusalReason": "brand change refused"
+          }
+        ]
+      },
+      "expected": { "outcome": "accepted" }
+    },
+    {
+      "id": "boundary-substitution-reason-padded-to-the-minimum",
+      "description": "accepts twenty useful characters wrapped in spaces, because trimming happens before counting",
+      "rule": "R10",
+      "boundary": true,
+      "command": {
+        "type": "issuePrescription",
+        "patientId": "pat-ana",
+        "prescribedBy": "prac-silva",
+        "issuedOn": "2026-03-01",
+        "items": [
+          {
+            "medicationId": "med-ibuprofen-400",
+            "dosage": { "amount": 400, "unit": "mg", "frequencyPerDay": 2, "durationDays": 7 },
+            "substitutionRefusalReason": "  brand change refused  "
+          }
+        ]
       },
       "expected": { "outcome": "accepted" }
     }

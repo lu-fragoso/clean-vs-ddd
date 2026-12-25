@@ -2,12 +2,14 @@
 import { describe, expect, it } from 'vitest'
 import { Crm } from '../entities/crm.ts'
 import { DrugInteractionIndex } from '../entities/drug-interaction.ts'
+import { HealthPlanFormulary, type HealthPlanId } from '../entities/health-plan.ts'
 import { Medication, type MedicationId } from '../entities/medication.ts'
 import { Patient, type PatientId } from '../entities/patient.ts'
 import { Practitioner, type PractitionerId } from '../entities/practitioner.ts'
 import type { Prescription, PrescriptionId } from '../entities/prescription.ts'
 import { RenewalPolicy } from '../entities/renewal-policy.ts'
 import type { DrugInteractionRepository } from './ports/drug-interaction-repository.ts'
+import type { HealthPlanFormularyRepository } from './ports/health-plan-formulary-repository.ts'
 import type { IdentifierGenerator } from './ports/identifier-generator.ts'
 import type { MedicationRepository } from './ports/medication-repository.ts'
 import type { PatientRepository } from './ports/patient-repository.ts'
@@ -38,7 +40,7 @@ const AMOXICILLIN = new Medication(
 
 class StubPatientRepository implements PatientRepository {
   async findById(id: PatientId): Promise<Patient | null> {
-    return id === 'pat-bruno' ? new Patient('pat-bruno', 'Bruno Teixeira', []) : null
+    return id === 'pat-bruno' ? new Patient('pat-bruno', 'Bruno Teixeira', [], 'plan-pleno') : null
   }
 }
 
@@ -80,6 +82,18 @@ class CountingIdentifierGenerator implements IdentifierGenerator {
   }
 }
 
+/**
+ * O dublê da *port* nova. Ele devolve `null` para qualquer plano que não esteja
+ * na lista, que é o que a implementação real faz com um plano sem formulário
+ * cadastrado.
+ */
+class StubHealthPlanFormularyRepository implements HealthPlanFormularyRepository {
+  constructor(private readonly rows: readonly HealthPlanFormulary[]) {}
+  async findByPlan(healthPlanId: HealthPlanId): Promise<HealthPlanFormulary | null> {
+    return this.rows.find((row) => row.healthPlanId === healthPlanId) ?? null
+  }
+}
+
 function buildUseCase(): {
   useCase: RenewPrescriptionUseCase
   prescriptions: RecordingPrescriptionRepository
@@ -95,6 +109,10 @@ function buildUseCase(): {
     new NoInteractionRepository(),
     prescriptions,
     new RenewalPolicy(30),
+    new StubHealthPlanFormularyRepository([
+      // Cobre os medicamentos deste arquivo: R8, R9 e R10 têm spec próprio.
+      new HealthPlanFormulary('plan-pleno', ['metformin', 'morphine', 'amoxicillin']),
+    ]),
   )
   return { useCase, prescriptions }
 }

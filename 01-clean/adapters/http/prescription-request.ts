@@ -42,11 +42,32 @@ function asNumber(value: unknown, what: string): number {
   return value
 }
 
+/**
+ * A justificativa de não-substituição, se o corpo trouxer uma.
+ *
+ * AUSENTE VIRA `undefined` E PRESENTE TEM DE SER STRING. Um número ou um
+ * objeto aqui é formato errado, e formato errado é 400 — recusá-lo como
+ * `SUBSTITUTION_REASON_TOO_SHORT` faria a borda devolver um código CLÍNICO para
+ * um pedido que o domínio nem chegou a ler. `''` e `'   '` passam: são strings,
+ * portanto formato certo, e quem decide se servem é R10.
+ */
+function asOptionalString(value: unknown, what: string): string | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string') {
+    throw new MalformedRequestError(`${what} must be a string when present`)
+  }
+  return value
+}
+
 function toItem(value: unknown, index: number): PrescriptionItemInput {
   const item = asRecord(value, `items[${index}]`)
   const dosage = asRecord(item['dosage'], `items[${index}].dosage`)
   return {
     medicationId: asString(item['medicationId'], `items[${index}].medicationId`),
+    substitutionRefusalReason: asOptionalString(
+      item['substitutionRefusalReason'],
+      `items[${index}].substitutionRefusalReason`,
+    ),
     dosage: {
       amount: asNumber(dosage['amount'], `items[${index}].dosage.amount`),
       unit: asString(dosage['unit'], `items[${index}].dosage.unit`),

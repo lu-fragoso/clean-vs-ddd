@@ -4,6 +4,7 @@ import type { Medication } from './medication.ts'
 import type { Patient } from './patient.ts'
 import type { Practitioner } from './practitioner.ts'
 import type { PrescriptionDate } from './prescription-date.ts'
+import type { SubstitutionRefusalReason } from './substitution-refusal-reason.ts'
 
 export type PrescriptionId = string
 
@@ -11,7 +12,25 @@ export class PrescriptionItem {
   constructor(
     readonly medication: Medication,
     readonly dosage: Dosage,
+    /**
+     * A justificativa de não-substituição, quando houve uma.
+     *
+     * `null` É OBRIGATÓRIO E NÃO OPCIONAL: quem constrói um item diz, com
+     * todas as letras, que não há justificativa. Um parâmetro opcional com
+     * padrão deixaria qualquer ponto de construção perder a justificativa em
+     * silêncio, e o item passaria a ser aceito ou recusado por R8 em função de
+     * um argumento que alguém esqueceu de passar.
+     *
+     * Ela é dado DO ITEM e não da prescrição: dois itens da mesma receita
+     * podem estar um dentro e outro fora do formulário.
+     */
+    readonly substitutionRefusalReason: SubstitutionRefusalReason | null,
   ) {}
+
+  /** O predicado que R8 e R9 perguntam ao item. */
+  hasSubstitutionRefusalReason(): boolean {
+    return this.substitutionRefusalReason !== null
+  }
 }
 
 /**
