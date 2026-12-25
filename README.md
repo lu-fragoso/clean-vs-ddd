@@ -165,10 +165,23 @@ yarn test         # a suíte inteira, incluindo a tabela de conformidade
 yarn medir        # regenera medicao/results.json
 yarn graph        # regenera medicao/grafo/
 
-yarn start:clean  # 01-clean na 3100
-yarn start:ddd    # 02-ddd na 3200
+yarn start:clean  # 01-clean na 3100, em memória
+yarn start:ddd    # 02-ddd na 3200, em memória
 ```
 
-`yarn medir` precisa das tags (`baseline`, `measure/change-1/*`) resolvendo no clone — num clone raso ele recusa rodar em vez de produzir um número errado em silêncio.
+`yarn medir` precisa das tags (`baseline`, `measure/change-1/*`, `measure/change-2/*`, `measure/infra-swap/*`) resolvendo no clone — num clone raso ele recusa rodar em vez de produzir um número errado em silêncio.
 
-O `docker compose up` entra com a troca de infraestrutura, que ainda não foi feita.
+**Com Postgres, que é a coisa que existe para ser trocada:**
+
+```sh
+docker compose up --build   # banco na 5433 do host, 01-clean na 3100, 02-ddd na 3200
+```
+
+**Para reconferir o sorteio da mudança #2**, sem clonar nada:
+
+```sh
+curl https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35125358
+# index = Number(BigInt('0x' + randomness) % 3n) = 1  →  candidates.items[1].id = b
+```
+
+`node medicao/verificar-assinatura.mjs` faz isso e mais: confere que a assinatura da rodada verifica contra a chave pública da cadeia, e que a **mesma** assinatura não verifica para a rodada seguinte. Ele fica **fora do CI** de propósito — depende de rede, e uma suíte que depende de rede fica vermelha por motivo que não é o dela. O que roda no CI é `medicao/draw.spec.ts`, que reconfere a derivação **offline**.

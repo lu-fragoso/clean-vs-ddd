@@ -584,13 +584,20 @@ A tag `baseline` está no remoto justamente para isso:
 
 ```sh
 git checkout baseline
-# implemente a mudança de docs/mudanca-planejada.md por conta própria
+# implemente docs/mudancas-lacradas/b.md — a sorteada — por conta própria
 yarn medir
 ```
 
 Compare os seus números com os publicados aqui. Se eles divergirem muito, o que
 está sendo medido é fluência do autor, não arquitetura — e isso é um achado
 sobre este repositório que só alguém de fora consegue produzir.
+
+O sorteio também é reconferível por fora, e não só por quem clona:
+
+```sh
+curl https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35125358
+node medicao/verificar-assinatura.mjs   # e a assinatura, com BLS_FROM apontado
+```
 
 ## Correções
 
