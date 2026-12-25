@@ -1,0 +1,465 @@
+// O medidor, testado antes de existir o que medir.
+//
+// Toda asserção de contagem neste arquivo é um PINO LITERAL. Nenhuma é uma
+// desigualdade, e isso não é preciosismo: uma regressão de 5 para 50 arquivos
+// tocados passa verde em `toBeGreaterThan(1)`, e o repositório irmão já pagou
+// seis vezes por essa lição. Quando um número aqui mudar, ou o medidor mudou ou
+// a fixture mudou, e nos dois casos alguém tem de olhar.
+//
+// Os números saem da fixture, que está escrita por extenso em
+// `medicao/fixtures/build-fixture-repository.ts`: o diff é conhecido de
+// antemão porque os dois lados do diff estão lá.
+import { execFileSync } from 'node:child_process'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  BASELINE_SPEC_FILES,
+  BASELINE_TESTS_EXECUTED,
+  buildFixtureRepository,
+  type FixtureRepository,
+} from './fixtures/build-fixture-repository.ts'
+import {
+  buildNumstatArguments,
+  countFilesTouched,
+  diffNumstat,
+  parseNumstat,
+  sumLines,
+} from './metrics/diff.ts'
+import { assertEverythingClassified, classify, classifyAll } from './metrics/layers.ts'
+import {
+  assertSuiteActuallyRan,
+  classifyReplayFailures,
+  createVitestRunner,
+  listSpecFilesAtRef,
+  normalizeVitestReport,
+  replayBaselineSuite,
+} from './metrics/replay.ts'
+
+const REPOSITORY_ROOT = process.cwd()
+
+/**
+ * O SHA do commit da baseline da fixture. Fixo porque conteúdo, autor,
+ * committer, mensagem e datas são fixos — e pinar isto é a forma mais forte de
+ * dizer "a fixture é exatamente esta". Se este número mudar, nenhum outro
+ * número deste arquivo quer dizer o que dizia.
+ */
+const FIXTURE_BASELINE_COMMIT = '083bbee61e83c5f7e602cc5c091ce3835f1c0971'
+
+/** As camadas tocadas pelo cenário `change`, literais e ordenadas. */
+const CHANGE_LAYERS_TOUCHED = [
+  'clean/adapters',
+  'clean/entities',
+  'clean/infrastructure',
+  'clean/usecases',
+]
+
+function resolveRef(repository: string, ref: string): string {
+  return execFileSync('git', ['-C', repository, 'rev-parse', `${ref}^{commit}`], {
+    encoding: 'utf8',
+  }).trim()
+}
+
+describe('fixture repository', () => {
+  let fixture: FixtureRepository
+  beforeAll(() => {
+    fixture = buildFixtureRepository('change')
+  })
+  afterAll(() => fixture.cleanup())
+
+  it('builds a byte-identical baseline commit on every run', () => {
+    expect(resolveRef(fixture.path, fixture.baselineRef)).toBe(FIXTURE_BASELINE_COMMIT)
+  })
+
+  it('carries exactly the spec files the replay pins depend on', () => {
+    expect(listSpecFilesAtRef(fixture.path, fixture.baselineRef)).toEqual([
+      '01-clean/entities/rules.spec.ts',
+      '01-clean/usecases/issue-prescription.spec.ts',
+      '02-ddd/domain/rules.spec.ts',
+    ])
+    expect(listSpecFilesAtRef(fixture.path, fixture.baselineRef)).toHaveLength(BASELINE_SPEC_FILES)
+  })
+})
+
+describe('diff metric', () => {
+  let fixture: FixtureRepository
+  beforeAll(() => {
+    fixture = buildFixtureRepository('change')
+  })
+  afterAll(() => fixture.cleanup())
+
+  it('pins the diff algorithm and rename detection in the arguments it builds', () => {
+    const args = buildNumstatArguments({ repository: '.', from: 'a', to: 'b' })
+    expect(args).toEqual(['diff', '--numstat', '-z', '--diff-algorithm=histogram', '-M', 'a', 'b'])
+  })
+
+  it('adds -w only when whitespace is to be ignored', () => {
+    const args = buildNumstatArguments({
+      repository: '.',
+      from: 'a',
+      to: 'b',
+      ignoreWhitespace: true,
+    })
+    expect(args).toContain('-w')
+    expect(buildNumstatArguments({ repository: '.', from: 'a', to: 'b' })).not.toContain('-w')
+  })
+
+  it('counts with histogram even when the repository config asks for myers', () => {
+    // Esta é a falha nomeada no plano: "o padrão do git serve até alguém mudar
+    // a config global da máquina". Aqui a config é mudada DE PROPÓSITO, e o
+    // medidor tem de ignorá-la.
+    execFileSync('git', ['-C', fixture.path, 'config', 'diff.algorithm', 'myers'])
+
+    const entries = diffNumstat({
+      repository: fixture.path,
+      from: fixture.baselineRef,
+      to: fixture.changedRef,
+    })
+    const rules = entries.find((entry) => entry.path === '01-clean/entities/rules.ts')
+
+    // histogram → 10/5. myers → 9/4. A fixture foi construída para que os dois
+    // discordem; se um dia eles coincidirem, este teste para de provar algo e
+    // precisa de outra fixture.
+    expect(rules).toEqual({
+      path: '01-clean/entities/rules.ts',
+      previousPath: null,
+      added: 10,
+      removed: 5,
+    })
+    expect(rules?.added).not.toBe(9)
+  })
+
+  it('detects renames even when the repository config turns rename detection off', () => {
+    // `diff.renames` é `true` por padrão desde o git 2.9, e isso torna um teste
+    // ingênuo de `-M` inútil: ele passaria igual com a flag e sem ela. Então a
+    // config é desligada DE PROPÓSITO, do mesmo jeito que o teste do algoritmo
+    // força `myers`. Sem isso, "o `-M` está sendo passado" seria uma afirmação
+    // que nenhum teste consegue derrubar.
+    execFileSync('git', ['-C', fixture.path, 'config', 'diff.renames', 'false'])
+
+    const entries = diffNumstat({
+      repository: fixture.path,
+      from: fixture.baselineRef,
+      to: fixture.changedRef,
+    })
+    expect(entries).toHaveLength(7)
+    expect(
+      entries.find((entry) => entry.path === '01-clean/adapters/prescription-presenter.ts'),
+    ).toEqual({
+      path: '01-clean/adapters/prescription-presenter.ts',
+      previousPath: '01-clean/adapters/presenter.ts',
+      added: 0,
+      removed: 0,
+    })
+    // Uma renomeação conta como UM arquivo tocado, não como um apagado mais um
+    // criado. É o que muda entre 6 e 7 arquivos de produção nesta fixture.
+    expect(countFilesTouched(entries)).toEqual({ production: 6, test: 1 })
+
+    // E a prova de que a flag muda mesmo o resultado: com a detecção desligada,
+    // o mesmo diff tem uma entrada a mais e um arquivo de produção a mais.
+    const withoutRenameDetection = parseNumstat(
+      execFileSync(
+        'git',
+        [
+          '-C',
+          fixture.path,
+          'diff',
+          '--numstat',
+          '-z',
+          '--diff-algorithm=histogram',
+          '--no-renames',
+          fixture.baselineRef,
+          fixture.changedRef,
+        ],
+        { encoding: 'utf8' },
+      ),
+    )
+    expect(withoutRenameDetection).toHaveLength(8)
+    expect(countFilesTouched(withoutRenameDetection)).toEqual({ production: 7, test: 1 })
+  })
+
+  it('counts the fixture diff to the exact file and line numbers', () => {
+    const entries = diffNumstat({
+      repository: fixture.path,
+      from: fixture.baselineRef,
+      to: fixture.changedRef,
+    })
+
+    expect(entries.map((entry) => `${entry.added}/${entry.removed} ${entry.path}`)).toEqual([
+      '5/0 01-clean/adapters/in-memory-repository.ts',
+      '0/0 01-clean/adapters/prescription-presenter.ts',
+      '4/0 01-clean/entities/authorization.ts',
+      '5/1 01-clean/entities/rules.spec.ts',
+      '10/5 01-clean/entities/rules.ts',
+      '1/1 01-clean/main.ts',
+      '3/2 01-clean/usecases/issue-prescription.ts',
+    ])
+    expect(countFilesTouched(entries)).toEqual({ production: 6, test: 1 })
+    expect(sumLines(entries)).toEqual({ added: 28, removed: 9 })
+  })
+
+  it('separates reformatting from real change through the -w pair', () => {
+    const plain = sumLines(
+      diffNumstat({
+        repository: fixture.path,
+        from: fixture.baselineRef,
+        to: fixture.changedRef,
+      }),
+    )
+    const ignoringWhitespace = sumLines(
+      diffNumstat({
+        repository: fixture.path,
+        from: fixture.baselineRef,
+        to: fixture.changedRef,
+        ignoreWhitespace: true,
+      }),
+    )
+    // `01-clean/main.ts` foi apenas reindentado: uma linha a mais dos dois
+    // lados na contagem crua, zero na contagem que ignora espaço.
+    expect(plain).toEqual({ added: 28, removed: 9 })
+    expect(ignoringWhitespace).toEqual({ added: 27, removed: 8 })
+  })
+
+  it('parses the NUL-separated rename record instead of the arrow form', () => {
+    const raw = '1\t0\tb/added.ts\x002\t0\tb/kept.ts\x000\t0\t\x00a/old.ts\x00b/new.ts\x00'
+    expect(parseNumstat(raw)).toEqual([
+      { path: 'b/added.ts', previousPath: null, added: 1, removed: 0 },
+      { path: 'b/kept.ts', previousPath: null, added: 2, removed: 0 },
+      { path: 'b/new.ts', previousPath: 'a/old.ts', added: 0, removed: 0 },
+    ])
+  })
+
+  it('refuses a binary file instead of silently counting it as zero', () => {
+    expect(() => parseNumstat('-\t-\tassets/logo.png\x00')).toThrow(/binary file/)
+  })
+})
+
+describe('layer classifier', () => {
+  it('maps every layer of both architectures', () => {
+    expect(classify('01-clean/entities/prescription.ts')).toEqual({
+      architecture: 'clean',
+      layer: 'entities',
+    })
+    expect(classify('02-ddd/application/issue-prescription-service.ts')).toEqual({
+      architecture: 'ddd',
+      layer: 'application',
+    })
+    // A composição é infraestrutura por função — é o lugar onde o framework
+    // amarra tudo, e deixá-la sem camada faria o guarda acusar um arquivo que a
+    // própria estrutura do plano manda existir ali.
+    expect(classify('01-clean/main.ts')).toEqual({
+      architecture: 'clean',
+      layer: 'infrastructure',
+    })
+  })
+
+  it('does not treat files outside the two architectures as unclassified', () => {
+    const report = classifyAll([
+      'conformance/runner.ts',
+      'medicao/run.ts',
+      'vitest.config.ts',
+      '01-clean/entities/prescription.ts',
+    ])
+    expect(report.filesUnclassified).toBe(0)
+    expect(report.layersTouched).toEqual(['clean/entities'])
+  })
+
+  it('reports exactly the layers the fixture change touches', () => {
+    const fixture = buildFixtureRepository('change')
+    try {
+      const entries = diffNumstat({
+        repository: fixture.path,
+        from: fixture.baselineRef,
+        to: fixture.changedRef,
+      })
+      const report = classifyAll(entries.map((entry) => entry.path))
+      expect(report.layersTouched).toEqual(CHANGE_LAYERS_TOUCHED)
+      expect(report.layersTouchedCount).toBe(4)
+      expect(report.filesUnclassified).toBe(0)
+      expect(() => assertEverythingClassified(report)).not.toThrow()
+    } finally {
+      fixture.cleanup()
+    }
+  })
+
+  it('goes red when the fixture gains a file in a folder that is no layer', () => {
+    // A falha é CONSTRUÍDA, não imaginada: a fixture `change-unclassified` é a
+    // mesma de cima mais `01-clean/helpers/format.ts`. "helpers" não é camada
+    // de nenhuma das duas arquiteturas, e por isso um arquivo ali não viola
+    // regra de dependência nenhuma — não é nada. É esse silêncio que o guarda
+    // existe para quebrar.
+    const fixture = buildFixtureRepository('change-unclassified')
+    try {
+      const entries = diffNumstat({
+        repository: fixture.path,
+        from: fixture.baselineRef,
+        to: fixture.changedRef,
+      })
+      const report = classifyAll(entries.map((entry) => entry.path))
+      expect(report.filesUnclassified).toBe(1)
+      expect(report.unclassifiedFiles).toEqual(['01-clean/helpers/format.ts'])
+      expect(() => assertEverythingClassified(report)).toThrow(/match no layer glob/)
+      expect(() => assertEverythingClassified(report)).toThrow(/01-clean\/helpers\/format\.ts/)
+    } finally {
+      fixture.cleanup()
+    }
+  })
+})
+
+describe('baseline suite replay', () => {
+  const runner = createVitestRunner(REPOSITORY_ROOT)
+
+  it('executes the pinned number of tests and reports no failure for a compatible change', () => {
+    const fixture = buildFixtureRepository('change')
+    try {
+      const report = replayBaselineSuite({
+        repository: fixture.path,
+        baselineRef: fixture.baselineRef,
+        changedRef: fixture.changedRef,
+        touchedLayers: CHANGE_LAYERS_TOUCHED,
+        runner,
+        nodeModulesFrom: REPOSITORY_ROOT,
+      })
+      expect(report.compiles).toBe(true)
+      expect(report.specFilesReplayed).toBe(BASELINE_SPEC_FILES)
+      expect(report.testsExecuted).toBe(BASELINE_TESTS_EXECUTED)
+      expect(report.failuresInTouchedLayers).toBe(0)
+      expect(report.failuresOutsideTouchedLayers).toBe(0)
+      expect(() => assertSuiteActuallyRan(report, BASELINE_TESTS_EXECUTED)).not.toThrow()
+    } finally {
+      fixture.cleanup()
+    }
+  })
+
+  it('separates a failure in a touched layer from a failure outside it', () => {
+    // O cenário `change-breaking` toca UMA camada (`entities`) e derruba um
+    // teste de `usecases`. Esse segundo número é o sinal do limiar
+    // pré-registrado: uma mudança de regra de domínio que quebra teste de outra
+    // camada é precisamente o que a arquitetura em camadas existe para evitar.
+    const fixture = buildFixtureRepository('change-breaking')
+    try {
+      const report = replayBaselineSuite({
+        repository: fixture.path,
+        baselineRef: fixture.baselineRef,
+        changedRef: fixture.changedRef,
+        touchedLayers: ['clean/entities'],
+        runner,
+        nodeModulesFrom: REPOSITORY_ROOT,
+      })
+      expect(report.compiles).toBe(true)
+      expect(report.testsExecuted).toBe(BASELINE_TESTS_EXECUTED)
+      expect(report.failuresInTouchedLayers).toBe(1)
+      expect(report.failuresOutsideTouchedLayers).toBe(1)
+      expect(report.failuresOutsideTouchedLayersFiles).toEqual([
+        '01-clean/usecases/issue-prescription.spec.ts',
+      ])
+    } finally {
+      fixture.cleanup()
+    }
+  })
+
+  it('reports compiles:false instead of zero failures when the old suite cannot be collected', () => {
+    // A mudança renomeia um arquivo que a suíte antiga importa. Um replay
+    // ingênuo veria "nenhuma falha" num arquivo que nem chegou a rodar — a
+    // forma mais severa de quebra reportada como sucesso.
+    const fixture = buildFixtureRepository('change-removing-module')
+    try {
+      const report = replayBaselineSuite({
+        repository: fixture.path,
+        baselineRef: fixture.baselineRef,
+        changedRef: fixture.changedRef,
+        touchedLayers: ['clean/entities', 'clean/usecases'],
+        runner,
+        nodeModulesFrom: REPOSITORY_ROOT,
+      })
+      expect(report.compiles).toBe(false)
+      expect(report.collectionFailures).toEqual(['01-clean/entities/rules.spec.ts'])
+      expect(report.specFilesReplayed).toBe(BASELINE_SPEC_FILES)
+      expect(report.testsExecuted).toBe(4)
+      expect(report.failuresInTouchedLayers).toBe(0)
+      expect(report.failuresOutsideTouchedLayers).toBe(0)
+      // E o guarda não deixa passar: 4 não é o número pinado.
+      expect(() => assertSuiteActuallyRan(report, BASELINE_TESTS_EXECUTED)).toThrow(
+        /executed 4 tests, expected exactly 7/,
+      )
+    } finally {
+      fixture.cleanup()
+    }
+  })
+
+  it('goes red when the replay finds no spec file at all', () => {
+    // A outra falha construída: a baseline sem nenhum `*.spec.ts`. O replay
+    // devolve zero falhas, e zero falhas aqui tem cara de sucesso. É esse o
+    // modo de falha que `assertSuiteActuallyRan` existe para pegar.
+    const fixture = buildFixtureRepository('change-without-specs')
+    try {
+      const report = replayBaselineSuite({
+        repository: fixture.path,
+        baselineRef: fixture.baselineRef,
+        changedRef: fixture.changedRef,
+        touchedLayers: ['clean/entities', 'clean/usecases'],
+        runner,
+        nodeModulesFrom: REPOSITORY_ROOT,
+      })
+      expect(report.specFilesReplayed).toBe(0)
+      expect(report.testsExecuted).toBe(0)
+      expect(report.failuresInTouchedLayers).toBe(0)
+      expect(report.failuresOutsideTouchedLayers).toBe(0)
+      expect(() => assertSuiteActuallyRan(report, BASELINE_TESTS_EXECUTED)).toThrow(
+        /executed ZERO tests/,
+      )
+    } finally {
+      fixture.cleanup()
+    }
+  })
+})
+
+describe('replay report normalisation', () => {
+  const report = {
+    startTime: 1764000000000,
+    testResults: [
+      {
+        name: '/tmp/tree/02-ddd/domain/rules.spec.ts',
+        status: 'passed',
+        assertionResults: [{ fullName: 'ddd rules b', status: 'passed', duration: 3.14159 }],
+      },
+      {
+        name: '/tmp/tree/01-clean/entities/rules.spec.ts',
+        status: 'failed',
+        assertionResults: [
+          { fullName: 'clean rules b', status: 'failed', duration: 2.71828 },
+          { fullName: 'clean rules a', status: 'passed', duration: 1.41421 },
+        ],
+      },
+    ],
+  }
+
+  it('drops every duration and sorts by file and name', () => {
+    const run = normalizeVitestReport(report, '/tmp/tree')
+    expect(run.outcomes).toEqual([
+      { file: '01-clean/entities/rules.spec.ts', name: 'clean rules a', status: 'passed' },
+      { file: '01-clean/entities/rules.spec.ts', name: 'clean rules b', status: 'failed' },
+      { file: '02-ddd/domain/rules.spec.ts', name: 'ddd rules b', status: 'passed' },
+    ])
+    expect(JSON.stringify(run)).not.toMatch(/duration|startTime|\d\.\d{3}/)
+    expect(run.testsExecuted).toBe(3)
+    expect(run.compiles).toBe(true)
+  })
+
+  it('counts a failure in a file outside the two architectures as outside the touched layers', () => {
+    // Uma mudança de domínio que derruba a tabela de conformidade é o sinal
+    // mais forte que esta métrica pode dar; esconder isso num balde "não
+    // classificado" apagaria justamente esse sinal.
+    const classified = classifyReplayFailures(
+      [
+        { file: '01-clean/entities/rules.spec.ts', name: 'a', status: 'failed' },
+        { file: 'conformance/conformance.spec.ts', name: 'b', status: 'failed' },
+        { file: '01-clean/entities/rules.spec.ts', name: 'c', status: 'passed' },
+      ],
+      ['clean/entities'],
+    )
+    expect(classified).toEqual({
+      failuresInTouchedLayers: 1,
+      failuresOutsideTouchedLayers: 1,
+      failuresOutsideTouchedLayersFiles: ['conformance/conformance.spec.ts'],
+    })
+  })
+})
