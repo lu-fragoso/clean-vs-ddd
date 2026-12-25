@@ -10,11 +10,18 @@
 // decisão de porta — ver `prescription-repository.ts` —, e cumpri-la aqui sem
 // resmungar é o que faz a Task 5 trocar a implementação sem tocar na aplicação.
 import type { DrugInteractionCatalogue } from '../domain/model/drug-interaction.ts'
-import type { MedicationId, PatientId, PractitionerId } from '../domain/model/identifiers.ts'
+import type { HealthPlanFormulary } from '../domain/model/health-plan-formulary.ts'
+import type {
+  HealthPlanId,
+  MedicationId,
+  PatientId,
+  PractitionerId,
+} from '../domain/model/identifiers.ts'
 import type { Medication } from '../domain/model/medication.ts'
 import type { Patient } from '../domain/model/patient.ts'
 import type { Practitioner } from '../domain/model/practitioner.ts'
 import type { DrugInteractionRepository } from '../domain/repositories/drug-interaction-repository.ts'
+import type { HealthPlanFormularyRepository } from '../domain/repositories/health-plan-formulary-repository.ts'
 import type { MedicationRepository } from '../domain/repositories/medication-repository.ts'
 import type { PatientRepository } from '../domain/repositories/patient-repository.ts'
 import type { PractitionerRepository } from '../domain/repositories/practitioner-repository.ts'
@@ -59,5 +66,19 @@ export class SeededDrugInteractionRepository implements DrugInteractionRepositor
 
   async catalogue(): Promise<DrugInteractionCatalogue> {
     return this.seed.interactions
+  }
+}
+
+export class SeededHealthPlanFormularyRepository implements HealthPlanFormularyRepository {
+  constructor(private readonly seed: SeedSource) {}
+
+  /**
+   * `null` quando o plano não tem formulário cadastrado — e isso NÃO é a mesma
+   * coisa que um formulário vazio. Quem transforma a ausência em
+   * `HealthPlanFormulary.empty(...)` é a camada de aplicação, porque a
+   * tradução é regra de domínio e não detalhe de leitura.
+   */
+  async findByPlan(healthPlanId: HealthPlanId): Promise<HealthPlanFormulary | null> {
+    return this.seed.formularies.get(healthPlanId) ?? null
   }
 }

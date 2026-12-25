@@ -12,7 +12,18 @@
     "leem este arquivo e constroem dele o que a sua arquitetura mandar.",
     "",
     "Nenhuma data aqui é lida de relógio. `issuedOn` e `renewedOn` entram nos",
-    "comandos como parâmetro, em `fixtures/conformance.json`."
+    "comandos como parâmetro, em `fixtures/conformance.json`.",
+    "",
+    "PLANOS DE SAÚDE E FORMULÁRIOS entraram com a mudança #2, a sorteada — o",
+    "texto é `docs/mudancas-lacradas/b.md`. O formulário é a lista de",
+    "princípios ativos que um plano cobre, e ele é dado de TERCEIRO: não",
+    "pertence ao paciente nem à prescrição, e por isso mora numa coleção",
+    "própria em vez de dentro de `patients`.",
+    "",
+    "`plan-basico` NÃO TEM LINHA EM `healthPlanFormularies`, e a ausência é",
+    "deliberada: o requisito manda tratar plano sem formulário cadastrado como",
+    "formulário VAZIO — tudo exige justificativa —, e sem um plano assim no",
+    "seed essa metade da regra não teria como ser exercitada pela tabela."
   ],
 
   "policy": {
@@ -92,10 +103,44 @@
     { "pair": ["ibuprofen", "metformin"], "severity": "mild" }
   ],
 
+  "healthPlans": [
+    { "id": "plan-pleno", "name": "Plano Pleno" },
+    { "id": "plan-essencial", "name": "Plano Essencial" },
+    { "id": "plan-basico", "name": "Plano Básico" }
+  ],
+
+  "healthPlanFormularies": [
+    {
+      "healthPlanId": "plan-pleno",
+      "coveredActiveIngredients": [
+        "amoxicillin",
+        "aspirin",
+        "ibuprofen",
+        "metformin",
+        "morphine",
+        "warfarin"
+      ]
+    },
+    {
+      "healthPlanId": "plan-essencial",
+      "coveredActiveIngredients": ["amoxicillin", "metformin"]
+    }
+  ],
+
   "patients": [
-    { "id": "pat-ana", "name": "Ana Ribeiro", "allergies": ["amoxicillin"] },
-    { "id": "pat-bruno", "name": "Bruno Teixeira", "allergies": [] },
-    { "id": "pat-carla", "name": "Carla Nunes", "allergies": ["ibuprofen"] }
+    {
+      "id": "pat-ana",
+      "name": "Ana Ribeiro",
+      "allergies": ["amoxicillin"],
+      "healthPlanId": "plan-essencial"
+    },
+    { "id": "pat-bruno", "name": "Bruno Teixeira", "allergies": [], "healthPlanId": "plan-pleno" },
+    {
+      "id": "pat-carla",
+      "name": "Carla Nunes",
+      "allergies": ["ibuprofen"],
+      "healthPlanId": "plan-basico"
+    }
   ],
 
   "practitioners": [

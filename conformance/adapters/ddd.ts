@@ -65,6 +65,7 @@ export async function createDddConformanceFacade(): Promise<DddConformanceFacade
           items: command.items.map((item) => ({
             medicationId: item.medicationId,
             dosage: item.dosage,
+            substitutionRefusalReason: item.substitutionRefusalReason,
           })),
         })
       } else {
@@ -77,6 +78,7 @@ export async function createDddConformanceFacade(): Promise<DddConformanceFacade
             items: command.original.items.map((item) => ({
               medicationId: item.medicationId,
               dosage: item.dosage,
+              substitutionRefusalReason: item.substitutionRefusalReason,
             })),
           },
         })

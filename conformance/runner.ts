@@ -33,6 +33,15 @@ export interface ConformanceDosage {
 export interface ConformanceItem {
   readonly medicationId: string
   readonly dosage: ConformanceDosage
+  /**
+   * A justificativa de não-substituição, quando o caso traz uma.
+   *
+   * OPCIONAL NO CONTRATO COMUM porque a maioria dos casos não tem nenhuma, e
+   * porque a ausência do campo é o que as duas arquiteturas têm de entender
+   * como "não há justificativa". Cada lado decide o que fazer com ela; o
+   * contrato só diz que ela chega igual nos dois.
+   */
+  readonly substitutionRefusalReason?: string | null
 }
 
 export interface ConformancePrescription {

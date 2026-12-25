@@ -28,8 +28,10 @@ import { describe, expect, it } from 'vitest'
 import { PrescriptionRejected } from '../errors/prescription-rejected.ts'
 import { Dosage } from './dosage.ts'
 import { DrugInteraction, DrugInteractionCatalogue } from './drug-interaction.ts'
+import { HealthPlanFormulary } from './health-plan-formulary.ts'
 import {
   ActiveIngredientId,
+  HealthPlanId,
   MedicationId,
   PatientId,
   PractitionerId,
@@ -75,6 +77,7 @@ describe('a prescription whose items interact severely', () => {
       id: PatientId.of('pat-bruno'),
       name: 'Bruno Teixeira',
       allergies: [],
+      healthPlanId: HealthPlanId.of('plan-pleno'),
     })
     const prescriber = Practitioner.register({
       id: PractitionerId.of('prac-silva'),
@@ -87,6 +90,10 @@ describe('a prescription whose items interact severely', () => {
       prescriber,
       medications: [warfarin, aspirin],
       interactions: SevereInteractionPolicy.over(catalogue),
+      formulary: HealthPlanFormulary.of(patient.healthPlanId, [
+        ActiveIngredientId.of('warfarin'),
+        ActiveIngredientId.of('aspirin'),
+      ]),
     })
     const order = {
       id: PrescriptionId.of('presc-0001'),
@@ -95,10 +102,12 @@ describe('a prescription whose items interact severely', () => {
         {
           medicationId: warfarin.id,
           dosage: Dosage.of({ amount: 5, unit: 'mg', frequencyPerDay: 1, durationDays: 30 }),
+          substitutionRefusalReason: null,
         },
         {
           medicationId: aspirin.id,
           dosage: Dosage.of({ amount: 100, unit: 'mg', frequencyPerDay: 1, durationDays: 30 }),
+          substitutionRefusalReason: null,
         },
       ],
     }
@@ -154,6 +163,7 @@ describe('a prescription whose items interact severely', () => {
         id: PatientId.of('pat-bruno'),
         name: 'Bruno Teixeira',
         allergies: [],
+        healthPlanId: HealthPlanId.of('plan-pleno'),
       }),
       prescriber: Practitioner.register({
         id: PractitionerId.of('prac-silva'),
@@ -163,6 +173,10 @@ describe('a prescription whose items interact severely', () => {
       }),
       medications: [aspirin, ibuprofen],
       interactions: SevereInteractionPolicy.over(catalogue),
+      formulary: HealthPlanFormulary.of(HealthPlanId.of('plan-pleno'), [
+        ActiveIngredientId.of('aspirin'),
+        ActiveIngredientId.of('ibuprofen'),
+      ]),
     })
 
     const prescription = Prescription.issue(
@@ -173,10 +187,12 @@ describe('a prescription whose items interact severely', () => {
           {
             medicationId: aspirin.id,
             dosage: Dosage.of({ amount: 100, unit: 'mg', frequencyPerDay: 1, durationDays: 30 }),
+            substitutionRefusalReason: null,
           },
           {
             medicationId: ibuprofen.id,
             dosage: Dosage.of({ amount: 400, unit: 'mg', frequencyPerDay: 2, durationDays: 7 }),
+            substitutionRefusalReason: null,
           },
         ],
       },

@@ -24,6 +24,7 @@ import { RenewPrescriptionService } from '../application/renew-prescription-serv
 import { InMemoryPrescriptionRepository } from '../infrastructure/in-memory-prescription-repository.ts'
 import {
   SeededDrugInteractionRepository,
+  SeededHealthPlanFormularyRepository,
   SeededMedicationRepository,
   SeededPatientRepository,
   SeededPractitionerRepository,
@@ -32,6 +33,7 @@ import { SeedSource } from '../infrastructure/seed-source.ts'
 import { PrescriptionController } from './prescription-controller.ts'
 import {
   DRUG_INTERACTION_REPOSITORY,
+  HEALTH_PLAN_FORMULARY_REPOSITORY,
   ISSUE_PRESCRIPTION_SERVICE,
   MEDICATION_REPOSITORY,
   PATIENT_REPOSITORY,
@@ -43,6 +45,7 @@ import {
   SEED_SOURCE,
 } from './tokens.ts'
 import type { DrugInteractionRepository } from '../domain/repositories/drug-interaction-repository.ts'
+import type { HealthPlanFormularyRepository } from '../domain/repositories/health-plan-formulary-repository.ts'
 import type { MedicationRepository } from '../domain/repositories/medication-repository.ts'
 import type { PatientRepository } from '../domain/repositories/patient-repository.ts'
 import type { PractitionerRepository } from '../domain/repositories/practitioner-repository.ts'
@@ -81,6 +84,16 @@ import type { RenewalPolicy } from '../domain/model/renewal-policy.ts'
       inject: [SEED_SOURCE],
     },
     {
+      // A PORTA DE SAÍDA NOVA da mudança #2. Ela lê o seed como as outras
+      // quatro de referência: o formulário é dado compartilhado pelas duas
+      // arquiteturas, e trocá-lo por uma chamada de rede mediria
+      // infraestrutura em vez de arquitetura.
+      provide: HEALTH_PLAN_FORMULARY_REPOSITORY,
+      useFactory: (seed: SeedSource): HealthPlanFormularyRepository =>
+        new SeededHealthPlanFormularyRepository(seed),
+      inject: [SEED_SOURCE],
+    },
+    {
       // A única porta cuja implementação a Task 5 troca por Postgres. As
       // outras quatro leem o seed, que é dado compartilhado e continua em
       // memória nos dois lados.
@@ -94,13 +107,21 @@ import type { RenewalPolicy } from '../domain/model/renewal-policy.ts'
         practitioners: PractitionerRepository,
         medications: MedicationRepository,
         interactions: DrugInteractionRepository,
+        formularies: HealthPlanFormularyRepository,
       ): PrescribingContextAssembler =>
-        new PrescribingContextAssembler(patients, practitioners, medications, interactions),
+        new PrescribingContextAssembler(
+          patients,
+          practitioners,
+          medications,
+          interactions,
+          formularies,
+        ),
       inject: [
         PATIENT_REPOSITORY,
         PRACTITIONER_REPOSITORY,
         MEDICATION_REPOSITORY,
         DRUG_INTERACTION_REPOSITORY,
+        HEALTH_PLAN_FORMULARY_REPOSITORY,
       ],
     },
     {

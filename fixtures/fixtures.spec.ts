@@ -27,7 +27,12 @@ interface Seed {
     maxDurationDays: number
   }>
   drugInteractions: ReadonlyArray<{ pair: readonly [string, string]; severity: string }>
-  patients: ReadonlyArray<{ id: string; allergies: readonly string[] }>
+  healthPlans: ReadonlyArray<{ id: string; name: string }>
+  healthPlanFormularies: ReadonlyArray<{
+    healthPlanId: string
+    coveredActiveIngredients: readonly string[]
+  }>
+  patients: ReadonlyArray<{ id: string; allergies: readonly string[]; healthPlanId: string }>
   practitioners: ReadonlyArray<{ id: string; crm: string; controlledLicense: boolean }>
 }
 
@@ -85,6 +90,21 @@ const severeInteractions = new Set(
   seed.drugInteractions
     .filter((interaction) => interaction.severity === seed.policy.rejectingInteractionSeverity)
     .map((interaction) => [...interaction.pair].sort().join('+')),
+)
+const healthPlanIds = new Set(seed.healthPlans.map((plan) => plan.id))
+/**
+ * O formulário de cada plano, como conjunto.
+ *
+ * Um plano DECLARADO E SEM LINHA aqui é um plano sem formulário cadastrado, e
+ * o requisito manda tratá-lo como formulário vazio. A ausência é significativa,
+ * então ela é medida por um teste em vez de ser preenchida com uma lista vazia
+ * que esconderia a diferença entre "cobre nada" e "não foi cadastrado".
+ */
+const formulariesByPlan = new Map(
+  seed.healthPlanFormularies.map((formulary) => [
+    formulary.healthPlanId,
+    new Set(formulary.coveredActiveIngredients),
+  ]),
 )
 
 function prescriptionOf(testCase: Case): {
@@ -190,6 +210,42 @@ describe('seed', () => {
     }
     const keys = seed.drugInteractions.map((interaction) => [...interaction.pair].sort().join('+'))
     expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('gives every patient a declared health plan', () => {
+    for (const patient of seed.patients) {
+      expect(healthPlanIds, patient.id).toContain(patient.healthPlanId)
+    }
+  })
+
+  it('builds every formulary out of declared plans and declared ingredients', () => {
+    for (const formulary of seed.healthPlanFormularies) {
+      expect(healthPlanIds).toContain(formulary.healthPlanId)
+      for (const ingredient of formulary.coveredActiveIngredients) {
+        expect(ingredientIds, formulary.healthPlanId).toContain(ingredient)
+      }
+      // Ordenada e sem repetição, pela mesma razão que os pares de interação
+      // têm ordem canônica: um formulário com `metformin` duas vezes seria dois
+      // itens para quem conta e um para quem usa `Set`, e as duas
+      // implementações divergiriam por causa do dado.
+      expect([...formulary.coveredActiveIngredients]).toEqual(
+        [...formulary.coveredActiveIngredients].sort(),
+      )
+      expect(new Set(formulary.coveredActiveIngredients).size).toBe(
+        formulary.coveredActiveIngredients.length,
+      )
+    }
+  })
+
+  it('keeps exactly one declared plan without a formulary, and a patient on it', () => {
+    // A metade "plano sem formulário cadastrado" da regra só existe se o seed
+    // tiver um plano assim E um paciente nele. Sem o paciente, a tabela não
+    // teria como chegar até lá, e o caminho ficaria sem exercício nenhum.
+    const withoutFormulary = seed.healthPlans
+      .map((plan) => plan.id)
+      .filter((id) => !formulariesByPlan.has(id))
+    expect(withoutFormulary).toEqual(['plan-basico'])
+    expect(seed.patients.map((patient) => patient.healthPlanId)).toContain('plan-basico')
   })
 
   it('uses only declared severities and keeps exactly one that rejects', () => {
